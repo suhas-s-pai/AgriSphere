@@ -3,60 +3,42 @@ import { NavLink } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 
 const sampleMarketData = [
-  { name: 'Tomato', price: '₹25/kg', change: '+12%', isPositive: true, color: 'bg-red-500' },
-  { name: 'Onion', price: '₹18/kg', change: '-5%', isPositive: false, color: 'bg-purple-600' },
-  { name: 'Maize', price: '₹22/kg', change: '+8%', isPositive: true, color: 'bg-amber-500' },
-  { name: 'Rice', price: '₹28/kg', change: '+3%', isPositive: true, color: 'bg-amber-700' },
+  { name: 'Tomato', price: '₹25/kg', change: '+12%', isPositive: true, dot: 'bg-red-500' },
+  { name: 'Onion', price: '₹18/kg', change: '-5%', isPositive: false, dot: 'bg-purple-600' },
+  { name: 'Maize', price: '₹22/kg', change: '+8%', isPositive: true, dot: 'bg-amber-500' },
+  { name: 'Rice', price: '₹28/kg', change: '+3%', isPositive: true, dot: 'bg-amber-700' },
 ];
 
-const MarketPricesPanel = () => {
-  return (
-    <div className="bg-white rounded-xl border border-slate-200/80 p-2.5 shadow-2xs space-y-1.5 shrink-0">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <h3 className="text-[11.5px] font-extrabold text-slate-900">Market Prices (Nearby)</h3>
-        <NavLink
-          to="/market-prices"
-          className="text-[9.5px] font-bold text-agri-600 hover:text-agri-700 flex items-center gap-0.5 transition-colors"
-        >
-          View All <ArrowRight className="w-2.5 h-2.5" />
-        </NavLink>
+const MarketPricesPanel = () => (
+  <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-[0_8px_25px_rgba(15,23,42,0.04)]">
+    <div className="flex items-start justify-between gap-3">
+      <div>
+        <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-agri-600">Nearby markets</p>
+        <h3 className="mt-1 text-lg font-black text-slate-950">Market Prices</h3>
       </div>
-
-      {/* List */}
-      <div className="space-y-1">
-        {sampleMarketData.map((item) => (
-          <div
-            key={item.name}
-            className="flex items-center justify-between p-1 rounded-lg hover:bg-slate-50 transition-colors"
-          >
-            <div className="flex items-center gap-2">
-              <div className={`w-2.5 h-2.5 rounded-full ${item.color} shrink-0 ring-1 ring-slate-100`} />
-              <span className="text-[11px] font-semibold text-slate-800">{item.name}</span>
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <span className="text-[11px] font-bold text-slate-900">{item.price}</span>
-              <span
-                className={`inline-flex items-center text-[9px] font-bold px-1 py-0.2 rounded-full ${
-                  item.isPositive
-                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
-                    : 'bg-rose-50 text-rose-700 border border-rose-200/60'
-                }`}
-              >
-                {item.isPositive ? (
-                  <ArrowUpRight className="w-2 h-2 mr-0.5 stroke-[2.5]" />
-                ) : (
-                  <ArrowDownRight className="w-2 h-2 mr-0.5 stroke-[2.5]" />
-                )}
-                {item.change}
-              </span>
-            </div>
-          </div>
-        ))}
-      </div>
+      <NavLink to="/market-prices" className="inline-flex items-center gap-1 text-xs font-extrabold text-agri-600">
+        View all <ArrowRight className="h-3.5 w-3.5" />
+      </NavLink>
     </div>
-  );
-};
+
+    <div className="mt-6 divide-y divide-slate-100">
+      {sampleMarketData.map((item) => (
+        <div key={item.name} className="flex items-center justify-between py-4 first:pt-0 last:pb-0">
+          <div className="flex items-center gap-3">
+            <span className={`h-3 w-3 rounded-full ${item.dot}`} />
+            <span className="text-sm font-bold text-slate-800">{item.name}</span>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="text-sm font-black text-slate-950">{item.price}</span>
+            <span className={`inline-flex items-center rounded-full border px-2 py-1 text-[10px] font-extrabold ${item.isPositive ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-rose-200 bg-rose-50 text-rose-700'}`}>
+              {item.isPositive ? <ArrowUpRight className="mr-0.5 h-3 w-3" /> : <ArrowDownRight className="mr-0.5 h-3 w-3" />}
+              {item.change}
+            </span>
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+);
 
 export default MarketPricesPanel;

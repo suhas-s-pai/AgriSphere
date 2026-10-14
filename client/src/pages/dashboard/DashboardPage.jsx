@@ -9,30 +9,32 @@ import RecentAlertsPanel from '../../components/dashboard/RecentAlertsPanel.jsx'
 
 const DashboardPage = () => {
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-      
-      {/* Main Content Column (Left 8-9 cols on desktop) */}
-      <div className="lg:col-span-8 xl:col-span-9 space-y-2.5">
-        {/* 1. Hero Banner with Farmer.png */}
+    <div className="pb-16">
+      <section className="website-section pt-8 sm:pt-10 lg:pt-12">
         <HeroBanner />
+      </section>
 
-        {/* 2. Explore 12 Feature Cards */}
+      <section className="website-section py-12 sm:py-14 lg:py-16">
         <ExploreFeatures />
+      </section>
 
-        {/* 3. Recommended Cards */}
-        <RecommendedSection />
+      <section className="bg-white py-12 sm:py-14 lg:py-16">
+        <div className="website-section">
+          <RecommendedSection />
+        </div>
+      </section>
 
-        {/* 4. Bottom CTA Banner */}
+      <section className="website-section py-12 sm:py-14 lg:py-16">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <WeatherPanel />
+          <MarketPricesPanel />
+          <RecentAlertsPanel />
+        </div>
+      </section>
+
+      <section className="website-section pb-4">
         <CallToActionBanner />
-      </div>
-
-      {/* Right Column Panels (Weather, Market Prices, Alerts) */}
-      <div className="lg:col-span-4 xl:col-span-3 space-y-2.5">
-        <WeatherPanel />
-        <MarketPricesPanel />
-        <RecentAlertsPanel />
-      </div>
-
+      </section>
     </div>
   );
 };

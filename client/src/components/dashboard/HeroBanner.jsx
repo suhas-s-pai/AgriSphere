@@ -1,62 +1,56 @@
 import React from 'react';
-import { Sprout } from 'lucide-react';
+import { NavLink } from 'react-router-dom';
+import { ArrowRight, Sprout, ShieldCheck } from 'lucide-react';
 
-const HeroBanner = () => {
-  return (
-    <div className="relative overflow-hidden rounded-xl bg-slate-900 min-h-[130px] md:min-h-[138px] lg:min-h-[142px] shadow-2xs flex items-center shrink-0">
-      {/* Background Image Asset */}
-      <img
-        src="/assets/Farmer.png"
-        alt="AgriSphere Agriculture Field"
-        className="absolute inset-0 w-full h-full object-cover object-right md:object-center opacity-95"
-      />
+const HeroBanner = () => (
+  <div className="relative min-h-[420px] overflow-hidden rounded-[2rem] bg-slate-950 shadow-[0_24px_70px_rgba(15,23,42,0.16)] sm:min-h-[480px] lg:min-h-[530px]">
+    <img
+      src="/assets/Farmer.png"
+      alt="Farmer working in an agricultural field"
+      className="absolute inset-0 h-full w-full object-cover object-center"
+    />
+    <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/65 to-slate-950/10" />
+    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/55 via-transparent to-transparent" />
 
-      {/* Gradient Overlay for Text Contrast */}
-      <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/60 to-transparent" />
-
-      {/* Content Container */}
-      <div className="relative z-10 p-3.5 md:p-4 flex flex-col md:flex-row items-start md:items-center justify-between w-full gap-3">
-        
-        {/* Left Text Content */}
-        <div className="max-w-md space-y-1">
-          <div className="leading-none">
-            <h1 className="text-base md:text-lg font-black text-white tracking-tight leading-snug">
-              Welcome to <span className="text-agri-400">AgriSphere!</span>
-            </h1>
-            <p className="text-[10.5px] md:text-[11.5px] font-bold text-slate-200 mt-0.5">
-              Your complete agriculture companion
-            </p>
-          </div>
-
-          <p className="text-[9.5px] md:text-[10.5px] text-slate-300 leading-tight font-normal">
-            Get real-time information, expert guidance, and better opportunities for a brighter tomorrow.
-          </p>
-
-          {/* Quote Badge Pill */}
-          <div className="pt-0.5">
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-white/95 backdrop-blur-md shadow-2xs text-slate-800 text-[9.5px] font-extrabold border border-white/40">
-              "Better Information. Brighter Harvests."
-            </span>
-          </div>
+    <div className="relative z-10 flex min-h-[420px] items-end sm:min-h-[480px] lg:min-h-[530px]">
+      <div className="max-w-3xl p-7 sm:p-10 lg:p-14">
+        <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-bold text-white backdrop-blur-md">
+          <Sprout className="h-4 w-4 text-agri-300" />
+          Your agriculture companion
         </div>
 
-        {/* Right Glass Card */}
-        <div className="hidden lg:flex flex-col justify-between p-2.5 rounded-lg bg-agri-950/85 backdrop-blur-md border border-agri-500/30 text-white min-w-[155px] shadow-2xs shrink-0">
-          <div className="space-y-0.5 text-[9.5px] font-semibold text-slate-200 leading-tight">
-            <p className="text-white font-bold text-[10.5px]">Support Farmers</p>
-            <p>Stronger Communities</p>
-            <p>A Greener Tomorrow</p>
-          </div>
-          <div className="flex justify-end mt-1">
-            <div className="p-0.5 rounded-md bg-agri-500/20 text-agri-400">
-              <Sprout className="w-3.5 h-3.5" />
-            </div>
-          </div>
+        <h1 className="text-4xl font-black leading-[1.05] tracking-tight text-white sm:text-5xl lg:text-6xl">
+          Farm smarter.
+          <span className="block text-agri-300">Grow better.</span>
+        </h1>
+
+        <p className="mt-5 max-w-2xl text-sm leading-6 text-slate-200 sm:text-base sm:leading-7">
+          Get timely crop information, weather insights, market prices, farming tools and practical guidance — all in one place.
+        </p>
+
+        <div className="mt-7 flex flex-wrap gap-3">
+          <NavLink
+            to="/crops"
+            className="inline-flex items-center gap-2 rounded-full bg-agri-500 px-5 py-3 text-sm font-extrabold text-white shadow-lg shadow-black/10 transition hover:bg-agri-400"
+          >
+            Explore Farming Resources
+            <ArrowRight className="h-4 w-4" />
+          </NavLink>
+          <NavLink
+            to="/farming-tools"
+            className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-5 py-3 text-sm font-extrabold text-white backdrop-blur-md transition hover:bg-white/20"
+          >
+            Open Farming Tools
+          </NavLink>
         </div>
 
+        <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-semibold text-slate-300">
+          <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-4 w-4 text-agri-300" /> Practical guidance</span>
+          <span className="inline-flex items-center gap-1.5"><Sprout className="h-4 w-4 text-agri-300" /> Built for farmers</span>
+        </div>
       </div>
     </div>
-  );
-};
+  </div>
+);
 
 export default HeroBanner;

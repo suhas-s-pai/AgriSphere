@@ -1,34 +1,31 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Outlet } from 'react-router-dom';
 import Header from './Header.jsx';
-import Sidebar from './Sidebar.jsx';
 
 const MainLayout = () => {
-  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
-
-  const toggleMobileSidebar = () => {
-    setIsMobileSidebarOpen((prev) => !prev);
-  };
-
-  const closeMobileSidebar = () => {
-    setIsMobileSidebarOpen(false);
-  };
-
   return (
-    <div className="min-h-screen flex flex-col bg-[#f4f6f8] overflow-x-hidden">
-      <Header
-        onToggleMobileSidebar={toggleMobileSidebar}
-        isMobileSidebarOpen={isMobileSidebarOpen}
-      />
-      <div className="flex-1 flex overflow-hidden max-w-[1440px] w-full mx-auto">
-        <Sidebar
-          isMobileOpen={isMobileSidebarOpen}
-          onCloseMobile={closeMobileSidebar}
-        />
-        <main className="flex-1 overflow-y-auto lg:overflow-y-auto p-2.5 sm:p-3 lg:p-3.5 space-y-3 lg:max-h-[calc(100vh-48px)]">
-          <Outlet />
-        </main>
-      </div>
+    <div className="min-h-screen bg-[#f7f8f5] text-slate-800 overflow-x-hidden">
+      <Header />
+      <main className="w-full">
+        <Outlet />
+      </main>
+      <footer className="border-t border-slate-200 bg-white">
+        <div className="mx-auto max-w-7xl px-5 py-8 sm:px-6 lg:px-8">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-extrabold text-slate-900">
+                Agri<span className="text-agri-600">Sphere</span>
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Better information. Brighter harvests.
+              </p>
+            </div>
+            <p className="text-xs text-slate-400">
+              Agriculture information, tools and resources in one place.
+            </p>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 };
