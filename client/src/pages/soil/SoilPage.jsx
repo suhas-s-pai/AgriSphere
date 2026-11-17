@@ -1,19 +1,465 @@
-import React, { useMemo, useState } from 'react';
-import { Beaker, CheckCircle2, Droplets, FlaskConical, Layers, Search, Sprout } from 'lucide-react';
+import React, { useState, useMemo, useEffect } from 'react';
+import {
+  Layers,
+  FlaskConical,
+  Sprout,
+  CheckCircle2,
+  Droplets,
+  AlertCircle,
+  HelpCircle,
+  Search,
+  ChevronRight,
+  X,
+  FileText,
+  Save,
+  RotateCcw,
+  ShieldCheck,
+  Info,
+} from 'lucide-react';
+import { useLocationContext } from '../../context/LocationContext.jsx';
+import {
+  CROP_NPK_REQUIREMENTS,
+  calculateFertilizerDose,
+  evaluatePh,
+  saveSoilReport,
+  loadSoilReport,
+} from '../../services/soilService.js';
 
-const nutrients = [
- {name:'Nitrogen (N)', sign:'Pale or yellow older leaves; slow growth', sources:'Compost, well-decomposed manure and nitrogen fertilizers as recommended'},
- {name:'Phosphorus (P)', sign:'Poor root development and slow early growth', sources:'Phosphorus fertilizers or organic sources based on soil test'},
- {name:'Potassium (K)', sign:'Leaf-edge yellowing or scorching', sources:'Potash sources selected according to crop and soil test'},
- {name:'Zinc (Zn)', sign:'Small leaves, shortened internodes or pale bands', sources:'Zinc fertilizers where deficiency is confirmed'},
+const nutrientsData = [
+  {
+    name: 'Nitrogen (N)',
+    category: 'Primary Macronutrient',
+    role: 'Promotes rapid vegetative growth, lush green foliage, and healthy tillering.',
+    deficiency: 'Uniform yellowing (chlorosis) of older lower leaves, stunted plant height, slender stems.',
+    sources: 'Urea (46% N), Ammonium Phosphate, Neem Coated Urea, Well-decomposed FYM.',
+    timing: 'Split application: 1/3rd at sowing, 1/3rd at peak tillering, 1/3rd before flowering.',
+  },
+  {
+    name: 'Phosphorus (P)',
+    category: 'Primary Macronutrient',
+    role: 'Stimulates root elongation, early seedling vigor, flowering, and seed development.',
+    deficiency: 'Purplish or reddish-bronze discoloration on older leaves, stunted poor root network.',
+    sources: 'Single Super Phosphate (SSP 16% P), Di-Ammonium Phosphate (DAP 46% P).',
+    timing: 'Full dose applied as basal dressing placed near root zone at sowing or transplanting.',
+  },
+  {
+    name: 'Potassium (K)',
+    category: 'Primary Macronutrient',
+    role: 'Improves disease resistance, grain weight, fruit sweetness, and drought tolerance.',
+    deficiency: 'Marginal leaf scorch, firing of tips, weak lodged stems, poor fruit filling.',
+    sources: 'Muriate of Potash (MOP 60% K), Sulphate of Potash (SOP).',
+    timing: 'Apply 50% basal and 50% during panicle initiation or fruit enlargement.',
+  },
+  {
+    name: 'Zinc (Zn)',
+    category: 'Essential Micronutrient',
+    role: 'Crucial for chlorophyll synthesis and auxin hormone production in cereal crops.',
+    deficiency: 'White or bleached bands along leaf midribs in maize (white bud) and khaira in rice.',
+    sources: 'Zinc Sulphate (ZnSO4 21% or 33% Chelated Zinc).',
+    timing: 'Soil application of 10 kg/acre ZnSO4 once in 2 years, or 0.2% foliar spray.',
+  },
 ];
 
-export default function SoilPage(){
- const [ph,setPh]=useState('6.5'); const [organic,setOrganic]=useState(''); const [query,setQuery]=useState('');
- const phStatus=useMemo(()=>{const p=Number(ph); if(p<5.5)return {label:'Strongly acidic',tone:'red',tip:'Consider a soil test and locally recommended liming practice before major nutrient application.'}; if(p<6.5)return {label:'Slightly acidic',tone:'amber',tip:'Many crops can perform well, but crop-specific nutrient recommendations are still important.'}; if(p<=7.5)return {label:'Near neutral',tone:'green',tip:'A generally favourable pH range for many crops. Maintain organic matter and balanced nutrition.'}; return {label:'Alkaline',tone:'amber',tip:'Check nutrient availability and soil-test recommendations, especially for micronutrients.'}},[ph]);
- const filtered=nutrients.filter(n=>`${n.name} ${n.sign}`.toLowerCase().includes(query.toLowerCase()));
- return <div className="pb-20"><section className="bg-agri-800 text-white"><div className="website-section py-16 sm:py-20"><span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-black uppercase tracking-[0.16em] text-agri-100"><Layers className="h-4 w-4"/> Soil health</span><h1 className="mt-6 max-w-4xl text-4xl font-black tracking-tight sm:text-5xl lg:text-6xl">Know your soil before you feed your crop.</h1><p className="mt-5 max-w-2xl text-sm leading-7 text-agri-100 sm:text-base">Understand pH, organic matter and nutrient deficiencies, then use soil-test results to make better fertilizer decisions.</p></div></section>
- <section className="website-section py-14 sm:py-16"><div className="grid gap-6 lg:grid-cols-[1.1fr_.9fr]"><div className="website-card p-7 sm:p-8"><div className="flex items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-agri-50 text-agri-700"><FlaskConical className="h-5 w-5"/></div><div><p className="text-xs font-black uppercase tracking-wider text-agri-600">Quick check</p><h2 className="text-xl font-black text-slate-950">Soil pH guide</h2></div></div><label className="mt-7 block text-sm font-bold text-slate-700">Enter your soil pH<input type="number" min="0" max="14" step="0.1" value={ph} onChange={e=>setPh(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-lg font-black outline-none focus:border-agri-400 focus:bg-white"/></label><div className={`mt-5 rounded-2xl p-5 ${phStatus.tone==='green'?'bg-agri-50':phStatus.tone==='red'?'bg-red-50':'bg-amber-50'}`}><p className="text-sm font-black">{phStatus.label}</p><p className="mt-2 text-sm leading-6 text-slate-600">{phStatus.tip}</p></div></div><div className="rounded-3xl bg-slate-950 p-7 text-white sm:p-8"><Sprout className="h-7 w-7 text-agri-400"/><h2 className="mt-5 text-2xl font-black">Organic matter matters</h2><p className="mt-3 text-sm leading-7 text-slate-300">Regularly adding suitable organic matter can support soil structure, water holding and nutrient cycling. Use well-decomposed material and follow crop-specific recommendations.</p><label className="mt-7 block text-sm font-bold text-slate-200">Organic carbon from soil test (%)<input type="number" min="0" step="0.1" value={organic} onChange={e=>setOrganic(e.target.value)} placeholder="e.g. 0.6" className="mt-2 w-full rounded-xl border border-white/10 bg-white/10 px-4 py-3 text-white placeholder:text-slate-500 outline-none focus:ring-4 focus:ring-agri-500/20"/></label></div></div></section>
- <section className="website-section pb-14"><div className="flex items-end justify-between gap-4"><div><p className="text-xs font-black uppercase tracking-[0.18em] text-agri-600">Nutrient guide</p><h2 className="mt-2 text-3xl font-black text-slate-950">Common deficiency signs</h2></div><div className="relative hidden sm:block"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search nutrient..." className="rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-4 text-sm outline-none"/></div></div><div className="mt-8 grid gap-5 md:grid-cols-2">{filtered.map(n=><div key={n.name} className="website-card p-6"><div className="flex items-start gap-4"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700"><Beaker className="h-5 w-5"/></div><div><h3 className="font-black text-slate-950">{n.name}</h3><p className="mt-2 text-sm leading-6 text-slate-500">{n.sign}</p><div className="mt-4 rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600"><span className="font-black text-slate-700">Possible sources:</span> {n.sources}</div></div></div></div>)}</div></section>
- <section className="bg-white border-y border-slate-200/70"><div className="website-section py-14"><div className="grid gap-5 md:grid-cols-3"><div className="rounded-2xl bg-agri-50 p-6"><CheckCircle2 className="h-6 w-6 text-agri-600"/><h3 className="mt-4 font-black">Test before correcting</h3><p className="mt-2 text-sm leading-6 text-slate-500">A soil test is more reliable than guessing fertilizer quantities from symptoms alone.</p></div><div className="rounded-2xl bg-sky-50 p-6"><Droplets className="h-6 w-6 text-sky-600"/><h3 className="mt-4 font-black">Watch drainage</h3><p className="mt-2 text-sm leading-6 text-slate-500">Good nutrient management also depends on appropriate irrigation and drainage.</p></div><div className="rounded-2xl bg-amber-50 p-6"><Layers className="h-6 w-6 text-amber-600"/><h3 className="mt-4 font-black">Keep records</h3><p className="mt-2 text-sm leading-6 text-slate-500">Save pH, NPK and organic carbon values so changes in soil health can be tracked over time.</p></div></div></div></section></div>;
-}
+const SoilPage = () => {
+  const { city, district, state, formattedName, isGlobal } = useLocationContext();
+
+  // Soil Test Values State
+  const [targetCrop, setTargetCrop] = useState('maize');
+  const [areaAcres, setAreaAcres] = useState(2.0);
+  const [phInput, setPhInput] = useState(7.0);
+  const [nInput, setNInput] = useState(260); // kg/ha
+  const [pInput, setPInput] = useState(16); // kg/ha
+  const [kInput, setKInput] = useState(180); // kg/ha
+  const [ocInput, setOcInput] = useState(0.55); // %
+  const [savedSuccess, setSavedSuccess] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Load previously saved soil report if available
+  useEffect(() => {
+    const existing = loadSoilReport();
+    if (existing) {
+      if (existing.ph) setPhInput(existing.ph);
+      if (existing.n) setNInput(existing.n);
+      if (existing.p) setPInput(existing.p);
+      if (existing.k) setKInput(existing.k);
+      if (existing.oc) setOcInput(existing.oc);
+      if (existing.cropKey) setTargetCrop(existing.cropKey);
+      if (existing.areaAcres) setAreaAcres(existing.areaAcres);
+    }
+  }, []);
+
+  // Scientific calculation using ICAR Soil Test Crop Response (STCR) equations
+  const calculation = useMemo(() => {
+    return calculateFertilizerDose({
+      cropKey: targetCrop,
+      nVal: Number(nInput) || 280,
+      pVal: Number(pInput) || 15,
+      kVal: Number(kInput) || 150,
+      phVal: Number(phInput) || 7.0,
+      areaAcres: Number(areaAcres) || 1,
+    });
+  }, [targetCrop, nInput, pInput, kInput, phInput, areaAcres]);
+
+  const handleSaveReport = () => {
+    const success = saveSoilReport({
+      cropKey: targetCrop,
+      areaAcres,
+      ph: phInput,
+      n: nInput,
+      p: pInput,
+      k: kInput,
+      oc: ocInput,
+      district: district || city || 'Regional',
+    });
+    if (success) {
+      setSavedSuccess(true);
+      setTimeout(() => setSavedSuccess(false), 3000);
+    }
+  };
+
+  const filteredNutrients = nutrientsData.filter(
+    (n) =>
+      !searchQuery ||
+      n.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      n.deficiency.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  const regionLabel = isGlobal ? 'Regional' : (district || city || 'Local');
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      {/* Header */}
+      <div className="bg-white rounded-xl border border-slate-200 p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#15803D] bg-[#DCFCE7] px-2.5 py-1 rounded-md mb-2">
+            <Layers className="w-3.5 h-3.5" />
+            <span>ICAR Soil Test Crop Response (STCR) Guidance</span>
+          </div>
+          <h1 className="text-2xl font-bold text-[#14532D]">Soil & Fertilizers</h1>
+          <p className="text-sm text-[#64748B] mt-1">
+            Scientific soil health card calculator, precise commercial fertilizer dosing, and organic biology management for {formattedName}.
+          </p>
+        </div>
+      </div>
+
+      {/* Scientific Transparency Notice */}
+      <div className="p-4 rounded-xl border border-blue-200 bg-blue-50/70 text-xs text-blue-900 flex items-start gap-3">
+        <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+        <div className="leading-relaxed">
+          <span className="font-bold">Agronomic Transparency Principle: </span>
+          Soil chemistry and nutrient levels (N, P, K, pH) cannot be measured accurately via GPS satellites alone. Real agricultural recommendations require your official Soil Health Card or laboratory soil test values entered below.
+        </div>
+      </div>
+
+      {/* Soil Health Card & STCR Fertilizer Calculator */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Input Panel */}
+        <div className="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-6 space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div className="flex items-center gap-2">
+              <FlaskConical className="w-5 h-5 text-[#15803D]" />
+              <h2 className="text-base font-bold text-[#1F2937]">Soil Test Values Input</h2>
+            </div>
+            <span className="text-[11px] text-slate-400">Lab Test Report</span>
+          </div>
+
+          <div className="space-y-3.5 text-xs">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Target Crop</label>
+                <select
+                  value={targetCrop}
+                  onChange={(e) => setTargetCrop(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 outline-none focus:border-[#15803D]"
+                >
+                  {Object.entries(CROP_NPK_REQUIREMENTS).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Field Area (Acres)</label>
+                <input
+                  type="number"
+                  min="0.25"
+                  max="100"
+                  step="0.25"
+                  value={areaAcres}
+                  onChange={(e) => setAreaAcres(Number(e.target.value))}
+                  className="w-full rounded-lg border border-slate-200 bg-[#F8FAF6] px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-[#15803D]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex justify-between items-center mb-1">
+                <label className="font-semibold text-slate-700">Soil pH: {phInput}</label>
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${calculation.phStatus.color}`}>
+                  {calculation.phStatus.status}
+                </span>
+              </div>
+              <input
+                type="range"
+                min="4.5"
+                max="9.5"
+                step="0.1"
+                value={phInput}
+                onChange={(e) => setPhInput(Number(e.target.value))}
+                className="w-full accent-[#15803D] cursor-pointer"
+              />
+              <div className="flex justify-between text-[10px] text-slate-400">
+                <span>Acidic (4.5)</span>
+                <span className="text-emerald-700 font-bold">Neutral (7.0)</span>
+                <span>Alkaline (9.5)</span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5 pt-1">
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Avail. N (kg/ha)</label>
+                <input
+                  type="number"
+                  value={nInput}
+                  onChange={(e) => setNInput(Number(e.target.value))}
+                  className="w-full rounded-lg border border-slate-200 bg-[#F8FAF6] px-2.5 py-1.5 text-xs font-bold text-slate-800 outline-none focus:border-[#15803D]"
+                />
+                <span className={`text-[9px] font-bold block mt-1 px-1 py-0.5 text-center rounded border ${calculation.ratings.nitrogen.badge}`}>
+                  {calculation.ratings.nitrogen.rating} N
+                </span>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Avail. P (kg/ha)</label>
+                <input
+                  type="number"
+                  value={pInput}
+                  onChange={(e) => setPInput(Number(e.target.value))}
+                  className="w-full rounded-lg border border-slate-200 bg-[#F8FAF6] px-2.5 py-1.5 text-xs font-bold text-slate-800 outline-none focus:border-[#15803D]"
+                />
+                <span className={`text-[9px] font-bold block mt-1 px-1 py-0.5 text-center rounded border ${calculation.ratings.phosphorus.badge}`}>
+                  {calculation.ratings.phosphorus.rating} P
+                </span>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Avail. K (kg/ha)</label>
+                <input
+                  type="number"
+                  value={kInput}
+                  onChange={(e) => setKInput(Number(e.target.value))}
+                  className="w-full rounded-lg border border-slate-200 bg-[#F8FAF6] px-2.5 py-1.5 text-xs font-bold text-slate-800 outline-none focus:border-[#15803D]"
+                />
+                <span className={`text-[9px] font-bold block mt-1 px-1 py-0.5 text-center rounded border ${calculation.ratings.potassium.badge}`}>
+                  {calculation.ratings.potassium.rating} K
+                </span>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">Organic Carbon (OC %)</label>
+              <input
+                type="number"
+                min="0.1"
+                max="2.5"
+                step="0.05"
+                value={ocInput}
+                onChange={(e) => setOcInput(Number(e.target.value))}
+                className="w-full rounded-lg border border-slate-200 bg-[#F8FAF6] px-3 py-1.5 text-xs font-bold text-slate-800 outline-none focus:border-[#15803D]"
+              />
+            </div>
+
+            <div className="pt-2 flex items-center justify-between">
+              <button
+                type="button"
+                onClick={handleSaveReport}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#15803D] text-white font-semibold text-xs hover:bg-[#14532D] transition-colors cursor-pointer"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>Save Soil Test Record</span>
+              </button>
+              {savedSuccess && (
+                <span className="text-[11px] font-bold text-[#15803D]">Saved to profile!</span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Output: Scientific Fertilizer Dosage */}
+        <div className="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-6 space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div>
+              <h2 className="text-base font-bold text-[#14532D]">
+                Recommended Fertilizer Dosage ({calculation.cropName})
+              </h2>
+              <p className="text-[11px] text-[#64748B]">For {calculation.areaAcres} Acre(s) holding</p>
+            </div>
+            <span className="text-xs font-semibold text-[#15803D] bg-[#DCFCE7] px-2.5 py-1 rounded-md">
+              ICAR STCR Equation
+            </span>
+          </div>
+
+          {/* Bag count cards */}
+          <div className="grid grid-cols-3 gap-3">
+            <div className="p-3.5 rounded-xl bg-[#F8FAF6] border border-slate-200 text-center">
+              <span className="text-xs text-[#64748B] font-semibold block">Urea (46% N)</span>
+              <span className="text-2xl font-extrabold text-[#14532D] my-1 block">
+                {calculation.bags.urea45kg}
+              </span>
+              <span className="text-[10px] text-slate-400">Bags (45 kg each)</span>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-[#F8FAF6] border border-slate-200 text-center">
+              <span className="text-xs text-[#64748B] font-semibold block">DAP (18:46:0)</span>
+              <span className="text-2xl font-extrabold text-[#14532D] my-1 block">
+                {calculation.bags.dap50kg}
+              </span>
+              <span className="text-[10px] text-slate-400">Bags (50 kg each)</span>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-[#F8FAF6] border border-slate-200 text-center">
+              <span className="text-xs text-[#64748B] font-semibold block">MOP Potash (60% K)</span>
+              <span className="text-2xl font-extrabold text-[#14532D] my-1 block">
+                {calculation.bags.mop50kg}
+              </span>
+              <span className="text-[10px] text-slate-400">Bags (50 kg each)</span>
+            </div>
+          </div>
+
+          {/* Organic Manure & Critical Growth Stages */}
+          <div className="space-y-3 pt-2 text-xs">
+            <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-950">
+              <span className="font-bold block mb-1">🌿 Basal Organic Manure Recommendation:</span>
+              <p>Incorporate {calculation.fymTonnes} Tonnes well-rotted Farmyard Manure (FYM) or compost during final land preparation before sowing.</p>
+            </div>
+
+            <div className="p-3 rounded-lg bg-[#F8FAF6] border border-slate-200 text-slate-800">
+              <span className="font-bold text-[#14532D] block mb-1">⏱️ Split Application & Critical Irrigation Stages:</span>
+              <p className="leading-relaxed">{calculation.criticalStages}</p>
+            </div>
+
+            <div className={`p-3 rounded-lg border ${calculation.phStatus.color}`}>
+              <span className="font-bold block mb-0.5">Soil Amendment Advisory:</span>
+              <p>{calculation.phStatus.action}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Regional Soil Types Section */}
+      <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
+        <div>
+          <h2 className="text-lg font-bold text-[#14532D]">
+            Major Soil Formations in {regionLabel} Agro-Zone
+          </h2>
+          <p className="text-xs text-[#64748B] mt-0.5">
+            Key physical properties, natural drainage, and recommended soil management practices.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="p-4 bg-[#F8FAF6] rounded-xl border border-slate-200 flex flex-col justify-between text-xs">
+            <div>
+              <h3 className="text-sm font-bold text-[#1F2937]">Deep Black Cotton Soil (Vertisol)</h3>
+              <span className="text-[11px] text-[#15803D] font-medium block mt-0.5">pH Range: 7.5 – 8.5</span>
+              <p className="mt-2 text-[#64748B]"><span className="font-semibold text-slate-800">Distribution: </span>Deccan traps, northern river plains, and cotton basins.</p>
+              <p className="mt-1 text-[#64748B]"><span className="font-semibold text-slate-800">Suited Crops: </span>Cotton, Sugarcane, Maize, Wheat, Chickpea.</p>
+            </div>
+            <div className="mt-3 pt-2 border-t border-slate-200/70 text-slate-700">
+              <span className="font-semibold text-[#14532D]">Management: </span>High clay content; avoid heavy machinery immediately after irrigation.
+            </div>
+          </div>
+
+          <div className="p-4 bg-[#F8FAF6] rounded-xl border border-slate-200 flex flex-col justify-between text-xs">
+            <div>
+              <h3 className="text-sm font-bold text-[#1F2937]">Red Loamy Soil (Alfisol)</h3>
+              <span className="text-[11px] text-[#15803D] font-medium block mt-0.5">pH Range: 6.2 – 7.0</span>
+              <p className="mt-2 text-[#64748B]"><span className="font-semibold text-slate-800">Distribution: </span>Upland plateaus, transitional belts, and hill slopes.</p>
+              <p className="mt-1 text-[#64748B]"><span className="font-semibold text-slate-800">Suited Crops: </span>Groundnut, Millets, Vegetables, Tomato, Chilli.</p>
+            </div>
+            <div className="mt-3 pt-2 border-t border-slate-200/70 text-slate-700">
+              <span className="font-semibold text-[#14532D]">Management: </span>Porous with high drainage; apply FYM and split nitrogen fertilizer.
+            </div>
+          </div>
+
+          <div className="p-4 bg-[#F8FAF6] rounded-xl border border-slate-200 flex flex-col justify-between text-xs">
+            <div>
+              <h3 className="text-sm font-bold text-[#1F2937]">Alluvial River Plain Soil (Inceptisol)</h3>
+              <span className="text-[11px] text-[#15803D] font-medium block mt-0.5">pH Range: 6.8 – 7.6</span>
+              <p className="mt-2 text-[#64748B]"><span className="font-semibold text-slate-800">Distribution: </span>River floodplains, valley bottoms, and canal networks.</p>
+              <p className="mt-1 text-[#64748B]"><span className="font-semibold text-slate-800">Suited Crops: </span>Paddy (Rice), Sugarcane, Banana, Vegetables.</p>
+            </div>
+            <div className="mt-3 pt-2 border-t border-slate-200/70 text-slate-700">
+              <span className="font-semibold text-[#14532D]">Management: </span>High natural fertility; maintain balanced potassium and organic residues.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Nutrients & Fertilizer Application Guide */}
+      <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-100">
+          <div>
+            <h2 className="text-lg font-bold text-[#14532D]">Essential Nutrients & Deficiency Guide</h2>
+            <p className="text-xs text-[#64748B] mt-0.5">
+              Recognize deficiency symptoms and apply correct fertilizer sources at the proper growth stage.
+            </p>
+          </div>
+
+          <div className="relative w-full sm:w-64">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search Nitrogen, Zinc, Phosphorus..."
+              className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 text-xs outline-none focus:border-[#15803D]"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {filteredNutrients.map((n) => (
+            <div
+              key={n.name}
+              className="p-5 bg-white rounded-xl border border-slate-200 hover:border-[#15803D] transition-colors"
+            >
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                <h3 className="text-sm font-bold text-[#1F2937]">{n.name}</h3>
+                <span className="text-[10px] font-semibold text-[#15803D] bg-[#DCFCE7] px-2 py-0.5 rounded">
+                  {n.category}
+                </span>
+              </div>
+
+              <div className="mt-3 space-y-2 text-xs">
+                <div>
+                  <span className="font-semibold text-[#1F2937]">Biological Function: </span>
+                  <span className="text-[#64748B]">{n.role}</span>
+                </div>
+
+                <div className="p-2.5 bg-rose-50/60 rounded-lg border border-rose-100 text-rose-900">
+                  <span className="font-bold block mb-0.5">Deficiency Sign:</span>
+                  <span>{n.deficiency}</span>
+                </div>
+
+                <div>
+                  <span className="font-semibold text-[#14532D]">Common Sources: </span>
+                  <span className="text-[#1F2937]">{n.sources}</span>
+                </div>
+
+                <div>
+                  <span className="font-semibold text-[#14532D]">Application Timing: </span>
+                  <span className="text-[#64748B]">{n.timing}</span>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default SoilPage;

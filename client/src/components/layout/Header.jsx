@@ -1,113 +1,344 @@
-import React, { useState } from 'react';
-import { NavLink, Link } from 'react-router-dom';
-import { MapPin, Search, Bell, Sprout, Leaf } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import {
+  Menu,
+  Search,
+  MapPin,
+  Bell,
+  ChevronDown,
+  X,
+  Check,
+  Navigation,
+  Loader2,
+  AlertTriangle,
+  Globe,
+} from 'lucide-react';
+import { useLocationContext } from '../../context/LocationContext.jsx';
 
-const navigation = [
-  { name: 'Home', path: '/' },
-  { name: 'Crops', path: '/crops' },
-  { name: 'Weather', path: '/weather' },
-  { name: 'Market', path: '/market-prices' },
-  { name: 'Farming Tools', path: '/farming-tools' },
-  { name: 'Government Schemes', path: '/government-schemes' },
-  { name: 'Maps & Nearby', path: '/maps-nearby' },
-];
+const routeTitles = {
+  '/': 'Dashboard',
+  '/dashboard': 'Dashboard',
+  '/crops': 'Crop Information',
+  '/weather': 'Weather',
+  '/market-prices': 'Market Prices',
+  '/my-farm': 'My Farm',
+  '/diseases-pests': 'Diseases & Pests',
+  '/soil-fertilizers': 'Soil & Fertilizers',
+  '/farming-tools': 'Farming Tools & Maps',
+  '/government-schemes': 'Government Schemes',
+  '/marketplace': 'Marketplace',
+  '/maps-nearby': 'Maps & Nearby Services',
+  '/knowledge-hub': 'Knowledge Hub',
+  '/ai-chatbot': 'AI Chatbot',
+  '/notifications': 'Notifications',
+  '/help-support': 'Help & Support',
+};
 
-const Header = () => {
-  const [location, setLocation] = useState('Belagavi, Karnataka');
-  const [searchQuery, setSearchQuery] = useState('');
+const Header = ({ onToggleMobileSidebar }) => {
+  const location = useLocation();
+  const {
+    formattedName,
+    source,
+    isGps,
+    isManual,
+    isGlobal,
+    isStale,
+    permissionStatus,
+    loadingStatus,
+    requestCurrentLocation,
+    retryLocation,
+    setManualLocation,
+    setGlobalMode,
+    searchLocations,
+    presetRegions,
+  } = useLocationContext();
 
-  const handleLocationChange = () => {
-    const newLoc = window.prompt('Enter location (e.g. Belagavi, Karnataka):', location);
-    if (newLoc?.trim()) setLocation(newLoc.trim());
+  const [isLocationDropdownOpen, setIsLocationDropdownOpen] = useState(false);
+  const [headerSearchQuery, setHeaderSearchQuery] = useState('');
+  const [placeSearchQuery, setPlaceSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState([]);
+  const [isSearchingPlaces, setIsSearchingPlaces] = useState(false);
+
+  const currentTitle = routeTitles[location.pathname] || 'AgriSphere';
+
+  // Live place search with debounce
+  useEffect(() => {
+    const q = placeSearchQuery.trim();
+    if (q.length < 2) {
+      setSearchResults([]);
+      setIsSearchingPlaces(false);
+      return;
+    }
+
+    setIsSearchingPlaces(true);
+    const timer = setTimeout(async () => {
+      try {
+        const results = await searchLocations(q);
+        setSearchResults(results);
+      } catch (err) {
+        console.warn('Place search error:', err);
+      } finally {
+        setIsSearchingPlaces(false);
+      }
+    }, 350);
+
+    return () => clearTimeout(timer);
+  }, [placeSearchQuery, searchLocations]);
+
+  const handleSelectSearchedPlace = (place) => {
+    setManualLocation(place);
+    setPlaceSearchQuery('');
+    setSearchResults([]);
+    setIsLocationDropdownOpen(false);
   };
 
-  const linkClass = ({ isActive }) =>
-    `whitespace-nowrap rounded-full px-3 py-2 text-xs font-bold transition sm:text-sm ${
-      isActive
-        ? 'bg-agri-600 text-white shadow-sm'
-        : 'text-slate-600 hover:bg-agri-50 hover:text-agri-700'
-    }`;
-
   return (
-    <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/95 backdrop-blur-xl">
-      <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
-        <div className="flex min-h-[72px] items-center justify-between gap-4">
-          <Link to="/" className="flex shrink-0 items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-agri-600 text-white shadow-sm">
-              <Sprout className="h-5 w-5 stroke-[2.4]" />
-            </div>
-            <div className="leading-none">
-              <div className="text-xl font-black tracking-tight text-slate-950">
-                Agri<span className="text-agri-600">Sphere</span>
-              </div>
-              <p className="mt-1 hidden text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400 sm:block">
-                Farm smarter. Grow better.
-              </p>
-            </div>
-          </Link>
+    <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 shrink-0">
+      {/* Left: Mobile Toggle + Page Title */}
+      <div className="flex items-center gap-3 min-w-0">
+        <button
+          onClick={onToggleMobileSidebar}
+          className="lg:hidden p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
+          aria-label="Open sidebar"
+        >
+          <Menu className="w-5 h-5" />
+        </button>
 
-          <div className="hidden items-center gap-2 lg:flex">
+        <h1 className="text-base sm:text-lg font-bold text-[#1F2937] truncate">
+          {currentTitle}
+        </h1>
+      </div>
+
+      {/* Center: Search Bar */}
+      <div className="hidden md:flex items-center flex-1 max-w-sm mx-4">
+        <div className="relative w-full">
+          <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={headerSearchQuery}
+            onChange={(e) => setHeaderSearchQuery(e.target.value)}
+            placeholder="Search crops, prices, weather..."
+            className="w-full bg-[#F8FAF6] hover:bg-white focus:bg-white border border-slate-200 focus:border-[#15803D] rounded-lg pl-9 pr-8 py-1.5 text-sm text-[#1F2937] placeholder-slate-400 focus:outline-none transition-colors"
+          />
+          {headerSearchQuery && (
             <button
-              type="button"
-              onClick={handleLocationChange}
-              className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600 hover:border-agri-200 hover:bg-agri-50 hover:text-agri-700"
+              onClick={() => setHeaderSearchQuery('')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
             >
-              <MapPin className="h-3.5 w-3.5 text-agri-600" />
-              <span className="max-w-[125px] truncate">{location}</span>
+              <X className="w-3.5 h-3.5" />
             </button>
-            <Link
-              to="/notifications"
-              className="relative rounded-full p-2.5 text-slate-500 hover:bg-agri-50 hover:text-agri-700"
-              aria-label="Notifications"
-            >
-              <Bell className="h-5 w-5" />
-              <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-red-500 ring-2 ring-white" />
-            </Link>
-            <div className="flex items-center gap-2 border-l border-slate-200 pl-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-agri-600 text-xs font-black text-white">RP</div>
-              <div className="hidden xl:block">
-                <p className="text-xs font-extrabold text-slate-800">Ramesh Patil</p>
-                <p className="text-[10px] font-medium text-slate-400">Farmer</p>
-              </div>
-            </div>
-          </div>
+          )}
+        </div>
+      </div>
 
+      {/* Right: Location, Notifications, Farmer Profile */}
+      <div className="flex items-center gap-3 shrink-0">
+        {/* Location Dropdown */}
+        <div className="relative">
           <button
-            type="button"
-            onClick={handleLocationChange}
-            className="rounded-full border border-slate-200 p-2.5 text-slate-600 lg:hidden"
-            aria-label="Change location"
+            onClick={() => setIsLocationDropdownOpen((prev) => !prev)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-[#1F2937] hover:bg-slate-50 transition-colors cursor-pointer"
+            title={
+              isGps
+                ? `GPS Location (${isStale ? 'Cached' : 'Live'})`
+                : isManual
+                ? 'Manual Location'
+                : 'Global Mode'
+            }
           >
-            <MapPin className="h-4 w-4 text-agri-600" />
+            {loadingStatus ? (
+              <Loader2 className="w-3.5 h-3.5 text-[#15803D] animate-spin shrink-0" />
+            ) : permissionStatus === 'denied' ? (
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+            ) : isGps ? (
+              <Navigation className="w-3.5 h-3.5 text-[#15803D] shrink-0" />
+            ) : isGlobal ? (
+              <Globe className="w-3.5 h-3.5 text-[#15803D] shrink-0" />
+            ) : (
+              <MapPin className="w-3.5 h-3.5 text-[#15803D] shrink-0" />
+            )}
+
+            <span className="truncate max-w-[130px] sm:max-w-none">
+              {loadingStatus
+                ? 'Detecting GPS...'
+                : permissionStatus === 'denied'
+                ? 'Location Denied'
+                : formattedName}
+            </span>
+            <ChevronDown className="w-3 h-3 text-[#64748B]" />
           </button>
+
+          {isLocationDropdownOpen && (
+            <div className="absolute right-0 mt-2 w-72 bg-white rounded-xl border border-slate-200 shadow-xl p-2 z-50">
+              {/* Option A: Use Current Location (GPS) */}
+              <button
+                type="button"
+                onClick={() => {
+                  requestCurrentLocation();
+                  setIsLocationDropdownOpen(false);
+                }}
+                disabled={loadingStatus}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs text-left transition-colors font-semibold cursor-pointer ${
+                  isGps && permissionStatus === 'granted'
+                    ? 'bg-[#DCFCE7] text-[#14532D]'
+                    : 'text-slate-800 hover:bg-slate-50'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  {loadingStatus ? (
+                    <Loader2 className="w-4 h-4 text-[#15803D] animate-spin" />
+                  ) : (
+                    <Navigation className="w-4 h-4 text-[#15803D]" />
+                  )}
+                  <span>Current Location (GPS)</span>
+                </div>
+                {isGps && permissionStatus === 'granted' && (
+                  <Check className="w-3.5 h-3.5 text-[#15803D]" />
+                )}
+              </button>
+
+              {/* Permission Denied Notice */}
+              {permissionStatus === 'denied' && (
+                <div className="p-2.5 my-1.5 bg-amber-50 rounded-lg border border-amber-200 text-[11px] text-amber-900 leading-tight">
+                  <p className="font-bold text-amber-800 mb-0.5">Location Access Denied</p>
+                  <p className="text-amber-700">
+                    Enable location in your browser site settings (lock icon in address bar) and retry.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      retryLocation();
+                    }}
+                    className="mt-2 w-full py-1.5 rounded-md bg-[#15803D] hover:bg-[#14532D] text-white font-bold text-[10px] text-center cursor-pointer transition-colors"
+                  >
+                    Retry Location
+                  </button>
+                </div>
+              )}
+
+              {/* Option B: Search Any Real City / Village */}
+              <div className="my-1.5 pt-1.5 border-t border-slate-100">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={placeSearchQuery}
+                    onChange={(e) => setPlaceSearchQuery(e.target.value)}
+                    placeholder="Search city, town, or village..."
+                    className="w-full bg-[#F8FAF6] border border-slate-200 focus:border-[#15803D] rounded-md pl-8 pr-7 py-1 text-xs text-slate-800 placeholder-slate-400 outline-none"
+                  />
+                  {placeSearchQuery && (
+                    <button
+                      onClick={() => setPlaceSearchQuery('')}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+
+                {/* Search Results Dropdown List */}
+                {isSearchingPlaces && (
+                  <div className="py-2 text-center text-[11px] text-slate-500 flex items-center justify-center gap-1.5">
+                    <Loader2 className="w-3 h-3 animate-spin text-[#15803D]" />
+                    <span>Searching places...</span>
+                  </div>
+                )}
+
+                {searchResults.length > 0 && (
+                  <div className="mt-1 max-h-36 overflow-y-auto space-y-0.5 border border-slate-100 rounded-md p-1 bg-slate-50/50">
+                    {searchResults.map((place) => (
+                      <button
+                        key={place.id}
+                        type="button"
+                        onClick={() => handleSelectSearchedPlace(place)}
+                        className="w-full text-left px-2 py-1 rounded text-xs hover:bg-[#DCFCE7] text-slate-800 hover:text-[#14532D] truncate block cursor-pointer transition-colors"
+                        title={place.displayName}
+                      >
+                        <span className="font-semibold">{place.formattedName}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Option C: Quick Preset Regions (Manual) */}
+              <div className="my-1 border-t border-slate-100" />
+              <p className="px-2 py-0.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                Preset Regions
+              </p>
+              <div className="space-y-0.5 max-h-32 overflow-y-auto">
+                {presetRegions.map((region) => {
+                  const isSelected = isManual && formattedName === region.name;
+                  return (
+                    <button
+                      key={region.id}
+                      type="button"
+                      onClick={() => {
+                        setManualLocation(region);
+                        setIsLocationDropdownOpen(false);
+                      }}
+                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs text-left transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'bg-[#DCFCE7] text-[#14532D] font-semibold'
+                          : 'text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <span>{region.name}</span>
+                      {isSelected && <Check className="w-3.5 h-3.5 text-[#15803D]" />}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Option D: Global Mode */}
+              <div className="my-1 border-t border-slate-100" />
+              <button
+                type="button"
+                onClick={() => {
+                  setGlobalMode();
+                  setIsLocationDropdownOpen(false);
+                }}
+                className={`w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-xs text-left transition-colors font-medium cursor-pointer ${
+                  isGlobal
+                    ? 'bg-[#DCFCE7] text-[#14532D] font-semibold'
+                    : 'text-slate-800 hover:bg-slate-50'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <Globe className="w-3.5 h-3.5 text-[#15803D]" />
+                  <span>Global Mode (All Regions)</span>
+                </div>
+                {isGlobal && <Check className="w-3.5 h-3.5 text-[#15803D]" />}
+              </button>
+            </div>
+          )}
         </div>
 
-        <div className="border-t border-slate-100 py-2">
-          <nav className="flex items-center gap-1 overflow-x-auto pb-1 scrollbar-none">
-            {navigation.map((item) => (
-              <NavLink key={item.path} to={item.path} className={linkClass}>
-                {item.name}
-              </NavLink>
-            ))}
-          </nav>
-        </div>
+        {/* Notifications */}
+        <Link
+          to="/notifications"
+          className="relative p-2 rounded-lg text-[#64748B] hover:text-[#15803D] hover:bg-slate-50 transition-colors"
+          title="Notifications"
+        >
+          <Bell className="w-4 h-4" />
+          <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-red-500" />
+        </Link>
 
-        <div className="hidden items-center gap-2 border-t border-slate-100 py-3 lg:flex">
-          <div className="relative flex-1">
-            <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Search crops, diseases, schemes, tools and more..."
-              className="w-full rounded-full border border-slate-200 bg-slate-50 py-2.5 pl-11 pr-4 text-sm text-slate-800 outline-none transition focus:border-agri-400 focus:bg-white focus:ring-4 focus:ring-agri-100"
-            />
+        {/* Farmer Profile */}
+        <Link
+          to="/my-farm"
+          className="flex items-center gap-2 pl-2 border-l border-slate-200 hover:opacity-85 transition-opacity"
+          title="View profile"
+        >
+          <div className="w-8 h-8 rounded-full bg-[#15803D] text-white font-semibold text-xs flex items-center justify-center">
+            RP
           </div>
-          <div className="flex items-center gap-2 rounded-full bg-agri-50 px-4 py-2.5 text-xs font-bold text-agri-700">
-            <Leaf className="h-4 w-4" />
-            Better farming starts with better information.
-          </div>
-        </div>
+          <span className="text-xs font-medium text-[#1F2937] hidden sm:block">
+            Ramesh Patil
+          </span>
+        </Link>
       </div>
     </header>
   );

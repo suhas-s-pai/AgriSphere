@@ -1,94 +1,261 @@
+
 import React from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import {
-  Home,
+  LayoutDashboard,
   Sprout,
-  SunMedium,
+  CloudSun,
   TrendingUp,
-  Wrench,
+  Warehouse,
   Bug,
   Layers,
+  Wrench,
   Landmark,
   ShoppingCart,
-  MapPin,
   BookOpen,
-  Warehouse,
+  Bot,
   Bell,
-  Headphones,
+  HelpCircle,
+  PanelLeftClose,
+  PanelLeftOpen,
+  MapPin,
 } from 'lucide-react';
+import { useLocationContext } from '../../context/LocationContext.jsx';
 
-export const navigationItems = [
-  { name: 'Home', path: '/', icon: Home },
-  { name: 'Crops', path: '/crops', icon: Sprout },
-  { name: 'Weather', path: '/weather', icon: SunMedium },
-  { name: 'Market Prices', path: '/market-prices', icon: TrendingUp },
-  { name: 'Farming Tools', path: '/farming-tools', icon: Wrench },
-  { name: 'Diseases & Pests', path: '/diseases-pests', icon: Bug },
-  { name: 'Soil & Fertilizers', path: '/soil-fertilizers', icon: Layers },
-  { name: 'Government Schemes', path: '/government-schemes', icon: Landmark },
-  { name: 'Marketplace', path: '/marketplace', icon: ShoppingCart },
-  { name: 'Maps & Nearby', path: '/maps-nearby', icon: MapPin },
-  { name: 'Knowledge Hub', path: '/knowledge-hub', icon: BookOpen },
-  { name: 'My Farm', path: '/my-farm', icon: Warehouse },
-  { name: 'Notifications', path: '/notifications', icon: Bell },
+const navSections = [
+  {
+    title: 'MAIN',
+    items: [
+      { name: 'Dashboard', path: '/', icon: LayoutDashboard },
+      { name: 'Crop Information', path: '/crops', icon: Sprout },
+      { name: 'Weather', path: '/weather', icon: CloudSun },
+      { name: 'Market Prices', path: '/market-prices', icon: TrendingUp },
+    ],
+  },
+  {
+    title: 'FARM',
+    items: [
+      { name: 'My Farm', path: '/my-farm', icon: Warehouse },
+      { name: 'Diseases & Pests', path: '/diseases-pests', icon: Bug },
+      { name: 'Soil & Fertilizers', path: '/soil-fertilizers', icon: Layers },
+      { name: 'Farming Tools', path: '/farming-tools', icon: Wrench },
+      { name: 'Maps & Nearby', path: '/maps-nearby', icon: MapPin },
+    ],
+  },
+  {
+    title: 'RESOURCES',
+    items: [
+      { name: 'Government Schemes', path: '/government-schemes', icon: Landmark },
+      { name: 'Marketplace', path: '/marketplace', icon: ShoppingCart },
+      { name: 'Knowledge Hub', path: '/knowledge-hub', icon: BookOpen },
+      { name: 'AI Chatbot', path: '/ai-chatbot', icon: Bot },
+    ],
+  },
 ];
 
-const Sidebar = ({ isMobileOpen, onCloseMobile }) => {
+const bottomNavItems = [
+  { name: 'Notifications', path: '/notifications', icon: Bell },
+  { name: 'Help & Support', path: '/help-support', icon: HelpCircle },
+];
+
+const Sidebar = ({
+  isMobileOpen,
+  onCloseMobile,
+  isCollapsed = false,
+  onToggleCollapse,
+}) => {
+  const location = useLocation();
+  const { city, district } = useLocationContext();
+
+  const handleToggle = () => {
+    if (isMobileOpen && onCloseMobile) {
+      onCloseMobile();
+    } else if (onToggleCollapse) {
+      onToggleCollapse();
+    }
+  };
+
+  const isItemActive = (path) => {
+    if (path === '/') {
+      return location.pathname === '/' ||
+        location.pathname === '/dashboard';
+    }
+
+    return location.pathname.startsWith(path);
+  };
+
   return (
     <>
       {/* Mobile Backdrop */}
       {isMobileOpen && (
         <div
           onClick={onCloseMobile}
-          className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-xs lg:hidden"
+          className="fixed inset-0 z-40 bg-black/40 lg:hidden transition-opacity"
+          aria-hidden="true"
         />
       )}
 
       {/* Sidebar Container */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-40 w-52 bg-white border-r border-slate-200/80 flex flex-col justify-between transition-transform duration-300 ease-in-out lg:translate-x-0 lg:static lg:z-auto lg:h-[calc(100vh-48px)] shrink-0 ${
-          isMobileOpen ? 'translate-x-0' : '-translate-x-full'
+        className={`fixed inset-y-0 left-0 z-50 flex flex-col bg-white border-r border-slate-200 transition-all duration-300 ease-in-out lg:static lg:z-30 lg:h-screen shrink-0 ${
+          isMobileOpen
+            ? 'translate-x-0'
+            : '-translate-x-full lg:translate-x-0'
+        } ${
+          isCollapsed
+            ? 'w-[88px] lg:w-[88px]'
+            : 'w-[260px] lg:w-[260px]'
         }`}
       >
-        {/* Navigation Links Area */}
-        <div className="flex-1 overflow-y-auto px-2 py-2 space-y-0.5 select-none">
-          {navigationItems.map((item) => {
+        {/* Brand Header */}
+        <div
+          className={`h-16 border-b border-slate-200 flex items-center justify-between shrink-0 transition-all duration-300 ${
+            isCollapsed ? 'px-2' : 'px-3.5'
+          }`}
+        >
+          <NavLink
+            to="/"
+            onClick={onCloseMobile}
+            className="flex items-center gap-2.5 min-w-0 group shrink-0"
+            title={isCollapsed ? 'AgriSphere' : undefined}
+          >
+            <div className="w-8 h-8 rounded-lg bg-[#15803D] text-white flex items-center justify-center shrink-0 shadow-xs group-hover:bg-[#14532D] transition-colors">
+              <Sprout className="w-4.5 h-4.5" />
+            </div>
+
+            {!isCollapsed && (
+              <div className="min-w-0">
+                <span className="text-base font-bold text-[#14532D] tracking-tight block truncate leading-tight">
+                  AgriSphere
+                </span>
+                <p className="text-[10px] text-[#64748B] font-medium leading-none truncate mt-0.5">
+                  Smart Farming
+                </p>
+              </div>
+            )}
+          </NavLink>
+
+          {/* Collapse Button */}
+          <button
+            onClick={handleToggle}
+            className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200/90 text-[#14532D] hover:text-[#15803D] border border-slate-200/80 flex items-center justify-center shrink-0 transition-all cursor-pointer"
+            title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            {isCollapsed ? (
+              <PanelLeftOpen className="w-4 h-4" />
+            ) : (
+              <PanelLeftClose className="w-4 h-4" />
+            )}
+          </button>
+        </div>
+
+        {/* Navigation Links */}
+        <nav className="flex-1 overflow-y-auto px-2 py-4 space-y-5">
+          {navSections.map((section) => (
+            <div key={section.title} className="space-y-1">
+              {!isCollapsed ? (
+                <p className="px-3 text-[11px] font-semibold text-[#64748B] tracking-wider uppercase mb-1.5">
+                  {section.title}
+                </p>
+              ) : (
+                <div className="w-8 h-px bg-slate-200 mx-auto my-2" />
+              )}
+
+              {section.items.map((item) => {
+                const Icon = item.icon;
+                const isActive = isItemActive(item.path);
+
+                return (
+                  <NavLink
+                    key={item.name}
+                    to={item.path}
+                    onClick={onCloseMobile}
+                    title={isCollapsed ? item.name : undefined}
+                    className={`flex items-center rounded-lg text-sm transition-colors ${
+                      isActive
+                        ? 'bg-[#15803D] text-white font-medium shadow-xs'
+                        : 'text-[#1F2937] hover:bg-[#DCFCE7]/60 hover:text-[#15803D]'
+                    } ${
+                      isCollapsed
+                        ? 'justify-center w-10 h-10 mx-auto p-0'
+                        : 'gap-3 px-3 py-2 w-full'
+                    }`}
+                  >
+                    <Icon
+                      className={`w-5 h-5 shrink-0 ${
+                        isActive ? 'text-white' : 'text-[#64748B]'
+                      }`}
+                    />
+
+                    {!isCollapsed && (
+                      <span className="truncate">{item.name}</span>
+                    )}
+                  </NavLink>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+
+        {/* Bottom Navigation */}
+        <div className="p-2 border-t border-slate-200 space-y-1 bg-slate-50/50 shrink-0">
+          {bottomNavItems.map((item) => {
             const Icon = item.icon;
+            const isActive = isItemActive(item.path);
+
             return (
               <NavLink
                 key={item.name}
                 to={item.path}
                 onClick={onCloseMobile}
-                className={({ isActive }) =>
-                  `flex items-center gap-2 px-2.5 py-1.5 rounded-lg font-medium text-[11.5px] transition-all ${
-                    isActive
-                      ? 'bg-agri-600 text-white shadow-2xs font-semibold'
-                      : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900'
-                  }`
-                }
+                title={isCollapsed ? item.name : undefined}
+                className={`flex items-center rounded-lg text-sm transition-colors ${
+                  isActive
+                    ? 'bg-[#15803D] text-white font-medium shadow-xs'
+                    : 'text-[#1F2937] hover:bg-slate-100 text-slate-700'
+                } ${
+                  isCollapsed
+                    ? 'justify-center w-10 h-10 mx-auto p-0'
+                    : 'gap-3 px-3 py-2 w-full'
+                }`}
               >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">{item.name}</span>
+                <Icon
+                  className={`w-5 h-5 shrink-0 ${
+                    isActive ? 'text-white' : 'text-[#64748B]'
+                  }`}
+                />
+
+                {!isCollapsed && (
+                  <span className="truncate">{item.name}</span>
+                )}
               </NavLink>
             );
           })}
-        </div>
 
-        {/* Bottom Support Card */}
-        <div className="p-2 border-t border-slate-100 bg-slate-50/50 shrink-0">
-          <NavLink
-            to="/help-support"
-            onClick={onCloseMobile}
-            className="flex items-center gap-2 p-2 rounded-lg bg-white border border-slate-200/80 hover:border-agri-300 hover:shadow-2xs transition-all group"
+          {/* Farmer Profile Card */}
+          <div
+            className={`pt-2 mt-2 border-t border-slate-200 flex items-center ${
+              isCollapsed ? 'justify-center' : 'gap-3 px-2'
+            }`}
           >
-            <div className="w-6 h-6 rounded-md bg-agri-50 text-agri-700 flex items-center justify-center shrink-0 group-hover:bg-agri-600 group-hover:text-white transition-colors">
-              <Headphones className="w-3.5 h-3.5" />
+            <div className="w-8 h-8 rounded-full bg-[#15803D] text-white font-semibold text-xs flex items-center justify-center shrink-0 shadow-xs">
+              RP
             </div>
-            <div>
-              <p className="text-[10.5px] font-bold text-slate-800 leading-none">Need Help?</p>
-              <p className="text-[9px] text-slate-400 font-medium leading-none mt-0.5">Contact Support</p>
-            </div>
-          </NavLink>
+
+            {!isCollapsed && (
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold text-[#1F2937] truncate">
+                  Ramesh Patil
+                </p>
+                <p className="text-[11px] text-[#64748B] truncate">
+                  {city || district
+                    ? `${city || district} Farmer`
+                    : 'Progressive Farmer'}
+                </p>
+              </div>
+            )}
+          </div>
         </div>
       </aside>
     </>

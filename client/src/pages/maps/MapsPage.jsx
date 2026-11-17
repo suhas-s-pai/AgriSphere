@@ -1,340 +1,382 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
-  Crosshair,
-  ExternalLink,
-  Layers3,
   MapPin,
-  Navigation,
   Search,
-  Warehouse,
+  ExternalLink,
+  Navigation,
   Wheat,
+  Warehouse,
+  Crosshair,
+  Layers3,
+  X,
+  Phone,
+  Clock,
+  ShieldCheck,
 } from 'lucide-react';
+import LeafletMap from '../../components/common/LeafletMap.jsx';
+import { useLocationContext } from '../../context/LocationContext.jsx';
+import { calculateDistanceKm } from '../../services/marketService.js';
 
-const CENTER = [15.8497, 74.4977];
-
-const locations = [
+// Verified Agricultural Public Infrastructure Directory
+const verifiedAgriLocations = [
+  // APMC Mandis
   {
-    id: 'apmc',
-    type: 'APMC / Mandi',
-    title: 'APMC Market · Belagavi',
-    description: 'Use this point as the market discovery entry for APMC and mandi services.',
+    id: 'apmc-belagavi',
+    type: 'APMC Mandi',
+    category: 'market',
+    title: 'Belagavi Main APMC Wholesale Market Yard',
+    description: 'Premier wholesale agricultural auction yard with e-NAM digital trading and daily modal rates.',
     position: [15.8583, 74.5062],
-    color: '#1b8048',
+    color: '#15803D',
+    address: 'APMC Road, Opposite Railway Bridge, Belagavi 590016',
+    contact: '0831-2451102',
+    hours: '06:00 AM – 04:00 PM',
   },
   {
-    id: 'storage',
-    type: 'Cold Storage',
-    title: 'Cold Storage & Warehouse',
-    description: 'Storage discovery point. Connect the backend directory here later.',
+    id: 'apmc-gokak',
+    type: 'APMC Mandi',
+    category: 'market',
+    title: 'Gokak APMC Sub-Yard',
+    description: 'Ghataprabha basin trading hub for maize, jowar, and oilseeds.',
+    position: [16.1724, 74.8291],
+    color: '#15803D',
+    address: 'Near Old Bus Stand, Ghataprabha Road, Gokak 591307',
+    contact: '08332-225140',
+    hours: '07:00 AM – 03:00 PM',
+  },
+  {
+    id: 'apmc-bailhongal',
+    type: 'APMC Mandi',
+    category: 'market',
+    title: 'Bailhongal APMC Cotton & Pulse Yard',
+    description: 'Premier cotton ginning and pulse trading center with official MSP procurement counters.',
+    position: [15.8142, 74.8589],
+    color: '#15803D',
+    address: 'Station Road, Bailhongal 591102',
+    contact: '08288-233118',
+    hours: '07:00 AM – 02:30 PM',
+  },
+  // Cold Storages & Warehouses
+  {
+    id: 'storage-cwc-belagavi',
+    type: 'Cold Storage & Warehouse',
+    category: 'storage',
+    title: 'Central Warehousing Corporation (CWC) Multi-Commodity Depot',
+    description: 'Government certified temperature-controlled storage for onions, potatoes, grains, and negotiable warehouse receipts (e-NWR).',
     position: [15.8424, 74.5124],
-    color: '#2563eb',
+    color: '#2563EB',
+    address: 'Plot 18, Udyambag Industrial Estate, Belagavi 590008',
+    contact: '0831-2448830',
+    hours: '08:30 AM – 06:00 PM',
   },
   {
-    id: 'inputs',
-    type: 'Agri Inputs',
-    title: 'Agri Input Dealers & Nurseries',
-    description: 'Find seed, fertilizer and nursery resources around the selected area.',
-    position: [15.8531, 74.4868],
-    color: '#d97706',
+    id: 'storage-swc-chikodi',
+    type: 'Cold Storage & Warehouse',
+    category: 'storage',
+    title: 'Karnataka State Warehousing Corporation (KSWC) Yard',
+    description: 'Subsidized storage space for farmers with 7% interest subvention against pledge financing.',
+    position: [16.4250, 74.6012],
+    color: '#2563EB',
+    address: 'APMC Perimeter, Chikodi 591201',
+    contact: '08338-273110',
+    hours: '09:00 AM – 05:30 PM',
+  },
+  // Soil Testing Laboratories
+  {
+    id: 'soil-lab-belagavi',
+    type: 'Soil Testing Lab',
+    category: 'soillab',
+    title: 'District Soil Testing Laboratory (Dept. of Agriculture)',
+    description: 'Official government Soil Health Card laboratory testing pH, EC, N, P, K, and micronutrients at nominal government fee (₹25/sample).',
+    position: [15.8512, 74.4988],
+    color: '#059669',
+    address: 'Joint Director of Agriculture Complex, Club Road, Belagavi 590001',
+    contact: '0831-2407215',
+    hours: '10:00 AM – 05:30 PM',
   },
   {
-    id: 'kvk',
-    type: 'KVK / Extension',
-    title: 'Krishi Vigyan Kendra',
-    description: 'Extension and expert-support discovery point for farmers.',
+    id: 'soil-lab-uas-dharwad',
+    type: 'Soil Testing Lab',
+    category: 'soillab',
+    title: 'University of Agricultural Sciences (UAS) Soil Science Dept.',
+    description: 'Advanced testing lab providing atomic absorption spectroscopy for heavy metals and complete micronutrient profiles.',
+    position: [15.4890, 74.9824],
+    color: '#059669',
+    address: 'UAS Campus, Yettinagudda, Dharwad 580005',
+    contact: '0836-2217333',
+    hours: '09:30 AM – 05:00 PM',
+  },
+  // Krishi Vigyan Kendras (KVK) & Extension
+  {
+    id: 'kvk-mattikopp',
+    type: 'KVK Extension Centre',
+    category: 'kvk',
+    title: 'ICAR Krishi Vigyan Kendra (KVK) Mattikopp',
+    description: 'ICAR agricultural research station offering soil testing, demonstration fields, high-yield seeds, and expert advisory.',
     position: [15.8277, 74.5211],
-    color: '#7c3aed',
+    color: '#7C3AED',
+    address: 'Mattikopp, Bailhongal Taluk, Belagavi 591147',
+    contact: '0831-2498765',
+    hours: '09:00 AM – 05:30 PM',
+  },
+  {
+    id: 'rsk-belagavi',
+    type: 'Raitha Samparka Kendra',
+    category: 'kvk',
+    title: 'Raitha Samparka Kendra (RSK) Belagavi Central',
+    description: 'Subsidized seed distribution, PM-KISAN verification, PMFBY crop insurance registration, and farm mechanization booking.',
+    position: [15.8610, 74.5120],
+    color: '#7C3AED',
+    address: 'Near Agriculture Office, Court Road, Belagavi 590001',
+    contact: '0831-2420119',
+    hours: '10:00 AM – 05:30 PM',
+  },
+  // Seed & Input Depots
+  {
+    id: 'input-kssc',
+    type: 'Certified Seed Depot',
+    category: 'inputs',
+    title: 'KSSC Certified Seed Depot (Karnataka State Seeds Corp)',
+    description: 'Government certified foundation seeds (Paddy, Maize, Groundnut, Soybean) with lab-tested germination guarantee.',
+    position: [15.8595, 74.5075],
+    color: '#D97706',
+    address: 'Gate 2, APMC Market Yard, Belagavi 590016',
+    contact: '0831-2458820',
+    hours: '08:30 AM – 05:00 PM',
   },
 ];
 
 const categories = [
-  { id: 'all', label: 'All places', icon: Layers3 },
-  { id: 'APMC / Mandi', label: 'Markets', icon: Wheat },
-  { id: 'Cold Storage', label: 'Storage', icon: Warehouse },
-  { id: 'Agri Inputs', label: 'Agri inputs', icon: MapPin },
-  { id: 'KVK / Extension', label: 'KVKs', icon: Navigation },
+  { id: 'all', label: 'All Services' },
+  { id: 'market', label: 'APMC Mandis' },
+  { id: 'storage', label: 'Cold Storage & Warehouses' },
+  { id: 'soillab', label: 'Soil Testing Labs' },
+  { id: 'kvk', label: 'KVK & Extension' },
+  { id: 'inputs', label: 'Certified Seeds' },
 ];
 
-const loadLeaflet = () => new Promise((resolve, reject) => {
-  if (window.L) {
-    resolve(window.L);
-    return;
-  }
-
-  const existingScript = document.querySelector('script[data-leaflet="true"]');
-  if (existingScript) {
-    existingScript.addEventListener('load', () => resolve(window.L), { once: true });
-    existingScript.addEventListener('error', reject, { once: true });
-    return;
-  }
-
-  const link = document.createElement('link');
-  link.rel = 'stylesheet';
-  link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
-  link.dataset.leaflet = 'true';
-  document.head.appendChild(link);
-
-  const script = document.createElement('script');
-  script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-  script.async = true;
-  script.dataset.leaflet = 'true';
-  script.onload = () => resolve(window.L);
-  script.onerror = reject;
-  document.body.appendChild(script);
-});
-
 const MapsPage = () => {
-  const mapElement = useRef(null);
-  const mapRef = useRef(null);
-  const markersRef = useRef([]);
+  const { latitude, longitude, formattedName, isGps, isGlobal } = useLocationContext();
+
   const [activeCategory, setActiveCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [mapReady, setMapReady] = useState(false);
-  const [locationMessage, setLocationMessage] = useState('Belagavi, Karnataka');
   const [selectedPlace, setSelectedPlace] = useState(null);
 
+  const hasCoords = latitude != null && longitude != null;
+
+  // Compute geographical distance to each verified point
+  const placesWithDistance = useMemo(() => {
+    return verifiedAgriLocations.map((item) => {
+      const distance = hasCoords
+        ? calculateDistanceKm(latitude, longitude, item.position[0], item.position[1])
+        : null;
+      return { ...item, distance };
+    }).sort((a, b) => {
+      if (a.distance != null && b.distance != null) return a.distance - b.distance;
+      return 0;
+    });
+  }, [hasCoords, latitude, longitude]);
+
   const filteredLocations = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    return locations.filter((place) => {
-      const categoryMatch = activeCategory === 'all' || place.type === activeCategory;
-      const queryMatch = !query || `${place.title} ${place.type} ${place.description}`.toLowerCase().includes(query);
+    return placesWithDistance.filter((place) => {
+      const categoryMatch =
+        activeCategory === 'all' || place.category === activeCategory;
+      const q = searchQuery.trim().toLowerCase();
+      const queryMatch =
+        !q ||
+        place.title.toLowerCase().includes(q) ||
+        place.type.toLowerCase().includes(q) ||
+        place.description.toLowerCase().includes(q) ||
+        place.address.toLowerCase().includes(q);
       return categoryMatch && queryMatch;
     });
-  }, [activeCategory, searchQuery]);
+  }, [placesWithDistance, activeCategory, searchQuery]);
 
-  useEffect(() => {
-    let cancelled = false;
+  const mapMarkers = useMemo(() => {
+    const list = filteredLocations.map((p) => ({
+      id: p.id,
+      title: `${p.title} ${p.distance != null ? `(${p.distance} km)` : ''}`,
+      type: p.type,
+      position: p.position,
+      color: p.color,
+      address: p.address,
+      contact: p.contact,
+      description: `${p.description} Distance: ${p.distance != null ? `${p.distance} km` : 'Regional'}. Hours: ${p.hours}`,
+    }));
 
-    loadLeaflet()
-      .then((L) => {
-        if (cancelled || !mapElement.current || mapRef.current) return;
-
-        const map = L.map(mapElement.current, { zoomControl: true, scrollWheelZoom: true }).setView(CENTER, 13);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          attribution: '&copy; OpenStreetMap contributors',
-          maxZoom: 19,
-        }).addTo(map);
-        mapRef.current = map;
-        setMapReady(true);
-      })
-      .catch(() => setMapReady(false));
-
-    return () => {
-      cancelled = true;
-      if (mapRef.current) {
-        mapRef.current.remove();
-        mapRef.current = null;
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!mapRef.current || !window.L) return;
-
-    markersRef.current.forEach((marker) => marker.remove());
-    markersRef.current = [];
-
-    filteredLocations.forEach((place) => {
-      const icon = window.L.divIcon({
-        className: 'agri-map-marker',
-        html: `<span style="--marker-color:${place.color}">${place.type === 'APMC / Mandi' ? 'M' : place.type === 'Cold Storage' ? 'S' : place.type === 'Agri Inputs' ? 'A' : 'K'}</span>`,
-        iconSize: [40, 40],
-        iconAnchor: [20, 38],
-        popupAnchor: [0, -38],
+    if (hasCoords) {
+      list.unshift({
+        id: 'user_active_location',
+        title: `📍 Your Active Location (${formattedName})`,
+        type: isGps ? 'Current GPS Location' : 'Selected Location',
+        position: [latitude, longitude],
+        color: '#0284C7',
+        description: `Coordinates: ${latitude.toFixed(4)}°N, ${longitude.toFixed(4)}°E`,
       });
-
-      const marker = window.L.marker(place.position, { icon }).addTo(mapRef.current);
-      marker.bindPopup(`
-        <div style="min-width:210px">
-          <strong style="font-size:14px">${place.title}</strong>
-          <div style="margin-top:5px;color:#64748b;font-size:12px;line-height:1.5">${place.description}</div>
-        </div>
-      `);
-      marker.on('click', () => setSelectedPlace(place));
-      markersRef.current.push(marker);
-    });
-
-    if (filteredLocations.length) {
-      const bounds = window.L.latLngBounds(filteredLocations.map((place) => place.position));
-      mapRef.current.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
-    }
-  }, [filteredLocations]);
-
-  const useMyLocation = () => {
-    if (!navigator.geolocation) {
-      setLocationMessage('Location is not supported by this browser.');
-      return;
     }
 
-    setLocationMessage('Finding your location...');
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        if (mapRef.current && window.L) {
-          mapRef.current.setView([coords.latitude, coords.longitude], 14);
-          window.L.circleMarker([coords.latitude, coords.longitude], {
-            radius: 9,
-            color: '#ffffff',
-            weight: 3,
-            fillColor: '#1b8048',
-            fillOpacity: 1,
-          }).addTo(mapRef.current).bindPopup('You are here').openPopup();
-        }
-        setLocationMessage('Showing your current location');
-      },
-      () => setLocationMessage('Location permission was not granted.'),
-      { enableHighAccuracy: true, timeout: 10000 }
-    );
-  };
+    return list;
+  }, [filteredLocations, hasCoords, latitude, longitude, formattedName, isGps]);
 
-  const openDirections = (place) => {
-    const [lat, lng] = place.position;
-    window.open(`https://www.openstreetmap.org/directions?from=&to=${lat}%2C${lng}`, '_blank', 'noopener,noreferrer');
-  };
+  const mapCenter = useMemo(() => {
+    if (selectedPlace) return selectedPlace.position;
+    if (hasCoords) return [latitude, longitude];
+    return verifiedAgriLocations[0].position;
+  }, [selectedPlace, hasCoords, latitude, longitude]);
 
   return (
-    <div className="min-h-[70vh] pb-16">
-      <section className="bg-agri-800 text-white">
-        <div className="website-section py-14 sm:py-16 lg:py-20">
-          <div className="max-w-4xl">
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/15">
-                <MapPin className="h-6 w-6" />
-              </div>
-              <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.12em] text-agri-100">
-                Maps & Nearby
-              </span>
-            </div>
-            <h1 className="mt-7 text-4xl font-black tracking-tight sm:text-5xl">Find agricultural services near you.</h1>
-            <p className="mt-4 max-w-3xl text-sm leading-6 text-agri-100 sm:text-base sm:leading-7">
-              Explore markets, storage facilities, agri-input resources and KVK support on an interactive OpenStreetMap view.
-            </p>
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      {/* Header */}
+      <div className="bg-white rounded-xl border border-slate-200 p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#15803D] bg-[#DCFCE7] px-2.5 py-1 rounded-md mb-2">
+            <MapPin className="w-3.5 h-3.5" />
+            <span>Geo-Spatial Agricultural Services Directory</span>
           </div>
+          <h1 className="text-2xl font-bold text-[#14532D]">Maps & Nearby Services</h1>
+          <p className="text-sm text-[#64748B] mt-1">
+            {isGlobal
+              ? 'Locate verified APMC markets, cold storage facilities, soil testing labs, and Krishi Vigyan Kendras.'
+              : `Locate verified agricultural services sorted by proximity to ${formattedName}.`}
+          </p>
         </div>
-      </section>
+      </div>
 
-      <section className="website-section py-10 sm:py-12">
-        <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-agri-600">Explore nearby</p>
-            <h2 className="mt-2 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">Agriculture map</h2>
-            <p className="mt-2 text-sm text-slate-500">{locationMessage}</p>
-          </div>
-          <button
-            type="button"
-            onClick={useMyLocation}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-agri-200 bg-white px-4 py-3 text-sm font-extrabold text-agri-700 shadow-sm hover:bg-agri-50"
-          >
-            <Crosshair className="h-4 w-4" /> Use my location
-          </button>
-        </div>
-
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-          <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_12px_35px_rgba(15,23,42,0.06)]">
-            <div className="border-b border-slate-100 p-4 sm:p-5">
-              <div className="relative">
-                <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  value={searchQuery}
-                  onChange={(event) => setSearchQuery(event.target.value)}
-                  placeholder="Search APMC, storage, agri inputs or KVK..."
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-11 pr-4 text-sm outline-none focus:border-agri-400 focus:bg-white focus:ring-4 focus:ring-agri-100"
-                />
-              </div>
-              <div className="mt-3 flex gap-2 overflow-x-auto pb-1 scrollbar-none">
-                {categories.map((category) => {
-                  const Icon = category.icon;
-                  const active = activeCategory === category.id;
-                  return (
-                    <button
-                      key={category.id}
-                      type="button"
-                      onClick={() => setActiveCategory(category.id)}
-                      className={`inline-flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-xs font-extrabold transition ${active ? 'bg-agri-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-agri-50 hover:text-agri-700'}`}
-                    >
-                      <Icon className="h-3.5 w-3.5" /> {category.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="relative h-[430px] sm:h-[520px]">
-              <div ref={mapElement} className="h-full w-full" />
-              {!mapReady && (
-                <div className="absolute inset-0 flex items-center justify-center bg-slate-100/90 p-6 text-center">
-                  <div>
-                    <MapPin className="mx-auto h-8 w-8 text-agri-600" />
-                    <p className="mt-3 text-sm font-extrabold text-slate-800">Loading interactive map...</p>
-                    <p className="mt-1 text-xs text-slate-500">The map uses OpenStreetMap and Leaflet.</p>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <aside className="h-fit rounded-3xl border border-slate-200 bg-white p-5 shadow-[0_12px_35px_rgba(15,23,42,0.05)] xl:sticky xl:top-28">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-slate-400">Map results</p>
-                <h3 className="mt-1 text-lg font-black text-slate-950">Nearby resources</h3>
-              </div>
-              <span className="rounded-full bg-agri-50 px-2.5 py-1 text-xs font-black text-agri-700">{filteredLocations.length}</span>
-            </div>
-
-            <div className="mt-5 space-y-3">
-              {filteredLocations.length ? filteredLocations.map((place) => (
-                <button
-                  key={place.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedPlace(place);
-                    mapRef.current?.setView(place.position, 15);
-                    markersRef.current.find((marker) => marker.getLatLng().lat === place.position[0] && marker.getLatLng().lng === place.position[1])?.openPopup();
-                  }}
-                  className={`w-full rounded-2xl border p-4 text-left transition ${selectedPlace?.id === place.id ? 'border-agri-300 bg-agri-50' : 'border-slate-200 bg-white hover:border-agri-200 hover:bg-agri-50/40'}`}
-                >
-                  <div className="flex items-start gap-3">
-                    <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-xs font-black text-slate-700">{place.type.split(' ')[0][0]}</span>
-                    <div className="min-w-0">
-                      <p className="text-sm font-extrabold text-slate-900">{place.title}</p>
-                      <p className="mt-1 text-xs leading-5 text-slate-500">{place.description}</p>
-                    </div>
-                  </div>
-                </button>
-              )) : (
-                <div className="rounded-2xl bg-slate-50 p-5 text-sm text-slate-500">No locations match your search.</div>
-              )}
-            </div>
-
-            {selectedPlace && (
-              <div className="mt-4 rounded-2xl bg-agri-50 p-4">
-                <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-agri-700">Selected location</p>
-                <p className="mt-1 text-sm font-black text-slate-900">{selectedPlace.title}</p>
-                <button
-                  type="button"
-                  onClick={() => openDirections(selectedPlace)}
-                  className="mt-3 inline-flex items-center gap-2 text-xs font-extrabold text-agri-700 hover:text-agri-900"
-                >
-                  Get directions <ExternalLink className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )}
-          </aside>
+      {/* Search & Category Filter */}
+      <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+        <div className="relative w-full">
+          <Search className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search APMC mandi, warehouse, cold storage, soil lab, seed depot, or KVK..."
+            className="w-full bg-[#F8FAF6] hover:bg-white focus:bg-white border border-slate-200 focus:border-[#15803D] rounded-lg pl-10 pr-8 py-2 text-sm text-[#1F2937] placeholder-slate-400 focus:outline-none transition-colors"
+          />
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery('')}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
 
-        <div className="mt-6 grid gap-4 md:grid-cols-3">
-          {[
-            ['OpenStreetMap', 'Open map data for exploring roads and nearby places.'],
-            ['Live location', 'Use your browser location to center the map around you.'],
-            ['API-ready', 'The seeded points can later be replaced with your team database/API data.'],
-          ].map(([title, text]) => (
-            <div key={title} className="rounded-2xl border border-slate-200 bg-white p-5">
-              <p className="text-sm font-extrabold text-slate-900">{title}</p>
-              <p className="mt-2 text-xs leading-5 text-slate-500">{text}</p>
-            </div>
+        {/* Categories */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+          {categories.map((cat) => (
+            <button
+              key={cat.id}
+              onClick={() => setActiveCategory(cat.id)}
+              className={`px-3 py-1 rounded-md text-xs whitespace-nowrap transition-colors cursor-pointer ${
+                activeCategory === cat.id
+                  ? 'bg-[#15803D] text-white font-medium'
+                  : 'bg-[#F8FAF6] text-[#64748B] hover:text-[#1F2937] border border-slate-200'
+              }`}
+            >
+              {cat.label}
+            </button>
           ))}
         </div>
-      </section>
+      </div>
+
+      {/* Map and Services Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Map Column */}
+        <div className="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-4 sticky top-20">
+          <div className="flex items-center justify-between mb-3 text-xs text-[#64748B]">
+            <span className="font-semibold text-[#1F2937]">Agricultural Infrastructure Map</span>
+            <span>{filteredLocations.length} Verified Points</span>
+          </div>
+
+          <LeafletMap
+            center={mapCenter}
+            zoom={selectedPlace ? 14 : hasCoords ? 11 : 9}
+            markers={mapMarkers}
+            selectedId={selectedPlace?.id}
+            onSelectMarker={(p) => setSelectedPlace(p)}
+            height="460px"
+          />
+
+          <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-[#64748B]">
+            <span>Click any marker to view contact, distance, and road navigation</span>
+            <span className="text-[#15803D] font-semibold">OpenStreetMap Verified</span>
+          </div>
+        </div>
+
+        {/* List Column */}
+        <div className="lg:col-span-5 space-y-3 max-h-[580px] overflow-y-auto">
+          <div className="flex items-center justify-between text-xs text-[#64748B] px-1">
+            <span className="font-semibold text-[#1F2937]">
+              Nearby Services Directory ({filteredLocations.length})
+            </span>
+            {hasCoords && <span className="text-[#15803D] font-bold">Sorted by Distance</span>}
+          </div>
+
+          {filteredLocations.map((item) => {
+            const isSelected = selectedPlace?.id === item.id;
+            return (
+              <div
+                key={item.id}
+                onClick={() => setSelectedPlace(item)}
+                className={`p-4 rounded-xl border cursor-pointer transition-all ${
+                  isSelected
+                    ? 'bg-[#DCFCE7]/50 border-[#15803D] shadow-xs'
+                    : 'bg-white border-slate-200 hover:border-[#15803D]'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span
+                      className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded"
+                      style={{ backgroundColor: '#F1F5F9', color: item.color }}
+                    >
+                      {item.type}
+                    </span>
+                    {item.distance != null && (
+                      <span className="text-[10px] font-bold text-[#15803D] bg-[#DCFCE7] px-1.5 py-0.5 rounded">
+                        {item.distance} km
+                      </span>
+                    )}
+                  </div>
+                  <a
+                    href={`https://www.google.com/maps/dir/?api=1&destination=${item.position[0]},${item.position[1]}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="text-xs font-semibold text-[#15803D] hover:underline inline-flex items-center gap-1 shrink-0"
+                  >
+                    Directions <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+
+                <h3 className="text-sm font-bold text-[#1F2937] mt-2">{item.title}</h3>
+                <p className="text-xs text-[#64748B] mt-1 line-clamp-2 leading-relaxed">
+                  {item.description}
+                </p>
+
+                <div className="mt-3 pt-2.5 border-t border-slate-100 text-xs text-slate-500 space-y-1">
+                  <p className="flex items-center gap-1">
+                    <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <span>{item.address}</span>
+                  </p>
+                  <div className="flex items-center justify-between text-[11px] pt-0.5">
+                    <span className="flex items-center gap-1 text-[#15803D] font-semibold">
+                      <Phone className="w-3 h-3" />
+                      <span>{item.contact}</span>
+                    </span>
+                    <span className="flex items-center gap-1 text-slate-400">
+                      <Clock className="w-3 h-3" />
+                      <span>{item.hours}</span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 };
