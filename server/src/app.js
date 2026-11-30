@@ -1,27 +1,21 @@
-import './config/env.js';
 import express from 'express';
 import cors from 'cors';
+import dotenv from 'dotenv';
 import healthRoutes from './routes/health.routes.js';
 import diseaseRoutes from './routes/disease.routes.js';
-import authRoutes from './routes/auth.routes.js';
-import sellerRoutes from './routes/seller.routes.js';
-import productRoutes from './routes/product.routes.js';
-import cartRoutes from './routes/cart.routes.js';
-import orderRoutes from './routes/order.routes.js';
-import paymentRoutes from './routes/payment.routes.js';
-import reviewRoutes from './routes/review.routes.js';
-import shopRoutes from './routes/shop.routes.js';
-import buyerRoutes from './routes/buyer.routes.js';
-import addressRoutes from './routes/address.routes.js';
-import adminRoutes from './routes/admin.routes.js';
-import supportRoutes from './routes/support.routes.js';
-import farmRoutes from './routes/farm.routes.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+
+dotenv.config();
 
 const app = express();
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
 // Middleware
-const allowedOrigin = process.env.CLIENT_URL || 'http://localhost:5173';
+const allowedOrigin =
+  process.env.CLIENT_URL || 'http://localhost:5173';
+
 app.use(cors({
   origin: allowedOrigin,
   credentials: true,
@@ -32,7 +26,9 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Request Logger
 app.use((req, res, next) => {
-  console.log(`[API REQUEST] ${new Date().toISOString()} | ${req.method} ${req.url}`);
+  console.log(
+    `[REQUEST] ${new Date().toISOString()} | ${req.method} ${req.url}`
+  );
   next();
 });
 
@@ -53,7 +49,29 @@ app.use('/api/v1/diseases', diseaseRoutes);
 app.use('/api/v1/support', supportRoutes);
 app.use('/api/v1/farms', farmRoutes);
 
-// 404 & Error Handling
+// Serve React frontend
+const clientDistPath = path.resolve(
+  __dirname,
+  '../../client/dist'
+);
+
+app.use(express.static(clientDistPath));
+
+// React Router fallback: supports refreshing frontend pages
+app.get('*', (req, res, next) => {
+  if (req.path.startsWith('/api/')) {
+    return next();
+  }
+
+  res.sendFile(
+    path.join(clientDistPath, 'index.html'),
+    (err) => {
+      if (err) next(err);
+    }
+  );
+});
+
+// API 404 and Error Handling
 app.use(notFoundHandler);
 app.use(errorHandler);
 
