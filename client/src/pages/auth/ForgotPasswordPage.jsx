@@ -74,8 +74,13 @@ const ForgotPasswordPage = () => {
   const handleResend = async () => {
     if (resendCooldown > 0) return;
     setIsSubmitting(true);
+    setError('');
     try {
-      await forgotPassword(submittedEmail);
+      const res = await forgotPassword(submittedEmail);
+      if (!res.success) {
+        setError(res.message || 'Resend failed. Please try again later.');
+        return;
+      }
       setResendCooldown(60);
       const interval = setInterval(() => {
         setResendCooldown((prev) => {
@@ -128,14 +133,21 @@ const ForgotPasswordPage = () => {
             </p>
           </div>
 
+          {error && (
+            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 flex items-start gap-2 text-xs text-left">
+              <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
+
           <div className="p-3.5 rounded-xl bg-[#F8FAF6] border border-slate-200 text-left text-[11px] text-slate-600 space-y-1">
             <div className="flex items-center gap-1.5 font-bold text-slate-800">
               <ShieldAlert className="w-3.5 h-3.5 text-[#15803D]" />
               <span>Next Steps:</span>
             </div>
             <ul className="list-disc list-inside space-y-0.5 text-slate-600 pl-1">
-              <li>Open your email inbox and look for an email from <strong>AgriSphere Support</strong>.</li>
-              <li>Click the password recovery link (valid for 60 minutes).</li>
+              <li>Open your email inbox and look for an email from <strong>AgriSphere Security</strong>.</li>
+              <li>Click the password recovery link (valid for 30 minutes, single use).</li>
               <li>Check your Spam or Junk folder if you don't see it within 2 minutes.</li>
             </ul>
           </div>

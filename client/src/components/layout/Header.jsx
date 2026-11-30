@@ -14,7 +14,6 @@ import {
   AlertTriangle,
   Globe,
   LogIn,
-  UserPlus,
   LogOut,
   User,
 } from 'lucide-react';
@@ -214,8 +213,14 @@ const Header = ({ onToggleMobileSidebar }) => {
     }
   };
 
+  const normalizedPath = location.pathname.replace(/\/+$/, '') || '/';
   const currentTitle =
-    routeTitles[location.pathname.replace(/\/+$/, '') || '/'] || 'AgriSphere';
+    routeTitles[normalizedPath] ||
+    (normalizedPath.startsWith('/crops/')
+      ? 'Crop Details'
+      : normalizedPath.startsWith('/diseases-pests/')
+      ? 'Disease & Pest Details'
+      : 'AgriSphere');
 
   // Live place search with debounce
   useEffect(() => {
@@ -571,27 +576,36 @@ const Header = ({ onToggleMobileSidebar }) => {
           <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-red-500" />
         </Link>
 
-        {/* Farmer Profile / Authentication Controls */}
+        {/* Farmer Profile / Google Authentication Controls */}
         {isAuthenticated && user ? (
           <div className="relative">
             <button
               onClick={() => setIsProfileMenuOpen((prev) => !prev)}
               className="flex items-center gap-2 pl-2 border-l border-slate-200 hover:opacity-90 transition-opacity cursor-pointer"
-              title="Farmer Profile & Account"
+              title="Account Profile"
             >
-              <div className="w-8 h-8 rounded-full bg-[#15803D] text-white font-bold text-xs flex items-center justify-center shadow-xs">
-                {user.full_name
-                  ? user.full_name
-                      .split(' ')
-                      .map((n) => n[0])
-                      .slice(0, 2)
-                      .join('')
-                      .toUpperCase()
-                  : 'FP'}
-              </div>
+              {user.avatar_url ? (
+                <img
+                  src={user.avatar_url}
+                  alt={user.full_name || 'Google Profile'}
+                  referrerPolicy="no-referrer"
+                  className="w-8 h-8 rounded-full object-cover border border-emerald-200 shadow-xs shrink-0"
+                />
+              ) : (
+                <div className="w-8 h-8 rounded-full bg-[#15803D] text-white font-bold text-xs flex items-center justify-center shadow-xs shrink-0">
+                  {user.full_name
+                    ? user.full_name
+                        .split(' ')
+                        .map((n) => n[0])
+                        .slice(0, 2)
+                        .join('')
+                        .toUpperCase()
+                    : 'FP'}
+                </div>
+              )}
 
               <div className="hidden sm:block text-left">
-                <span className="text-xs font-bold text-[#1F2937] block leading-tight truncate max-w-[120px]">
+                <span className="text-xs font-bold text-[#1F2937] block leading-tight truncate max-w-[130px]">
                   {user.full_name || 'Farmer'}
                 </span>
                 <span className="text-[10px] text-[#64748B] capitalize block leading-none">
@@ -603,15 +617,29 @@ const Header = ({ onToggleMobileSidebar }) => {
 
             {isProfileMenuOpen && (
               <div
-                className="absolute right-0 mt-2 w-52 rounded-2xl bg-white border border-slate-200 shadow-xl py-1.5 z-50 text-xs animate-in fade-in slide-in-from-top-1"
+                className="absolute right-0 mt-2 w-60 rounded-2xl bg-white border border-slate-200 shadow-xl py-1.5 z-50 text-xs animate-in fade-in slide-in-from-top-1"
                 onClick={() => setIsProfileMenuOpen(false)}
               >
-                <div className="px-3.5 py-2.5 border-b border-slate-100 bg-slate-50/60 rounded-t-xl">
-                  <p className="font-bold text-slate-800 truncate">{user.full_name}</p>
-                  <p className="text-[11px] text-slate-500 truncate">{user.email || user.mobile_number}</p>
-                  <span className="inline-block mt-1 text-[9px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-100/70 px-2 py-0.5 rounded">
-                    {user.role || 'Farmer'} Account
-                  </span>
+                <div className="px-3.5 py-2.5 border-b border-slate-100 bg-slate-50/60 rounded-t-xl flex items-center gap-2.5">
+                  {user.avatar_url ? (
+                    <img
+                      src={user.avatar_url}
+                      alt={user.full_name || 'Profile'}
+                      referrerPolicy="no-referrer"
+                      className="w-9 h-9 rounded-full object-cover border border-emerald-200 shrink-0"
+                    />
+                  ) : (
+                    <div className="w-9 h-9 rounded-full bg-[#15803D] text-white font-bold text-xs flex items-center justify-center shrink-0">
+                      {(user.full_name || 'A')[0].toUpperCase()}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <p className="font-bold text-slate-800 truncate">{user.full_name}</p>
+                    <p className="text-[11px] text-slate-500 truncate">{user.email || user.mobile_number}</p>
+                    <span className="inline-block mt-1 text-[9px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-100/70 px-2 py-0.5 rounded">
+                      {user.role || 'Farmer'} Account
+                    </span>
+                  </div>
                 </div>
                 <Link
                   to="/my-farm"
@@ -622,8 +650,11 @@ const Header = ({ onToggleMobileSidebar }) => {
                 </Link>
                 <div className="border-t border-slate-100 my-1" />
                 <button
-                  onClick={logout}
-                  className="w-full flex items-center gap-2.5 px-3.5 py-2 text-red-600 hover:bg-red-50 transition font-medium text-left"
+                  onClick={async () => {
+                    await logout();
+                    navigate('/login');
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3.5 py-2 text-red-600 hover:bg-red-50 transition font-medium text-left cursor-pointer"
                 >
                   <LogOut className="w-4 h-4" />
                   <span>Sign Out</span>
@@ -632,22 +663,14 @@ const Header = ({ onToggleMobileSidebar }) => {
             )}
           </div>
         ) : (
-          <div className="flex items-center gap-1.5 pl-2 border-l border-slate-200">
+          <div className="flex items-center pl-2 border-l border-slate-200">
             <Link
               to="/login"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-600/30 bg-emerald-50/60 hover:bg-emerald-100/70 text-[#15803D] text-xs font-bold transition shadow-2xs"
-              title="Sign in with your farmer account"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#15803D] hover:bg-[#14532D] text-white text-xs font-bold transition shadow-xs"
+              title="Continue with Google"
             >
-              <LogIn className="w-3.5 h-3.5 text-[#15803D]" />
+              <LogIn className="w-3.5 h-3.5" />
               <span>Sign In</span>
-            </Link>
-            <Link
-              to="/signup"
-              className="hidden sm:flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#15803D] hover:bg-[#14532D] text-white text-xs font-bold transition shadow-xs"
-              title="Create a free farmer account"
-            >
-              <UserPlus className="w-3.5 h-3.5" />
-              <span>Register</span>
             </Link>
           </div>
         )}

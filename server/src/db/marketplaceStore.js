@@ -482,6 +482,683 @@ const getInitialState = () => ({
       inventory_summary: ['Wholesale Vegetable Lots', 'Grain Trading Bourse', 'Direct Farmer-Trader Wholesale Auction'],
     },
   ],
+  crop_buyers: [
+    {
+      id: 'buyer-apmc-belagavi',
+      name: 'Belagavi Main APMC Licensed Commission House',
+      buyer_type: 'apmc_trader',
+      category_label: 'Regulated APMC Commission Agent',
+      address: 'Shop 12-14, Commercial Yard, APMC Market Yard, Belagavi 590016',
+      district: 'Belagavi',
+      state: 'Karnataka',
+      pincode: '590016',
+      contact: '+91 831 245 1102',
+      operating_hours: 'Mon - Sat: 06:00 AM - 04:00 PM',
+      latitude: 15.8583,
+      longitude: 74.5062,
+      is_verified: true,
+      verification_source: 'Karnataka State Agricultural Marketing Board (KSAMB) Lic #KA-BG-COMM-042',
+      rating: 4.8,
+      payment_terms: 'Instant UPI / NEFT on Spot Electronic Weighment',
+      accepted_commodities: ['Tomato', 'Onion', 'Potato', 'Maize', 'Soybean', 'Cotton', 'Paddy', 'Green Chilli'],
+    },
+    {
+      id: 'buyer-kisan-direct-belagavi',
+      name: 'Kisan Direct Rural Harvest Outpost',
+      buyer_type: 'local_market',
+      category_label: 'Local Farm Gate Procurement Depot',
+      address: 'Bailhongal Road, Near Toll Plaza, Belagavi Rural',
+      district: 'Belagavi',
+      state: 'Karnataka',
+      pincode: '591102',
+      contact: '+91 98455 33102',
+      operating_hours: 'Mon - Sun: 07:00 AM - 06:00 PM',
+      latitude: 15.8320,
+      longitude: 74.5240,
+      is_verified: true,
+      verification_source: 'AgriSphere Village Level Entrepreneur (VLE) Hub',
+      rating: 4.6,
+      payment_terms: 'Instant Cash / Spot UPI on Unloading',
+      accepted_commodities: ['Tomato', 'Potato', 'Onion', 'Maize'],
+    },
+    {
+      id: 'buyer-gokak-wholesale',
+      name: 'Gokak Valley Fresh Fruits & Vegetable Mandi',
+      buyer_type: 'vegetable_fruit_shop',
+      category_label: 'Wholesale Vegetable & Fruit Market',
+      address: 'Near Old Bus Stand, Ghataprabha Road, Gokak 591307',
+      district: 'Belagavi',
+      state: 'Karnataka',
+      pincode: '591307',
+      contact: '+91 8332 225140',
+      operating_hours: 'Mon - Sat: 06:30 AM - 03:30 PM',
+      latitude: 16.1724,
+      longitude: 74.8291,
+      is_verified: true,
+      verification_source: 'Gokak APMC Sub-Yard Licensed Merchant',
+      rating: 4.7,
+      payment_terms: 'Same-day Bank Transfer / Cash payout',
+      accepted_commodities: ['Tomato', 'Onion', 'Maize', 'Sugarcane', 'Jowar'],
+    },
+    {
+      id: 'buyer-bailhongal-trading',
+      name: 'Bailhongal Agro Procurement & Ginning Yard',
+      buyer_type: 'wholesale_trader',
+      category_label: 'Commercial Commodity Trader & Ginning Unit',
+      address: 'Station Road, Industrial Zone, Bailhongal 591102',
+      district: 'Belagavi',
+      state: 'Karnataka',
+      pincode: '591102',
+      contact: '+91 8288 233118',
+      operating_hours: 'Mon - Sat: 07:00 AM - 02:30 PM',
+      latitude: 15.8142,
+      longitude: 74.8589,
+      is_verified: true,
+      verification_source: 'Department of Agricultural Marketing Karnataka',
+      rating: 4.9,
+      payment_terms: 'Direct RTGS within 24 hours / e-NAM electronic receipt',
+      accepted_commodities: ['Cotton', 'Groundnut', 'Maize', 'Soybean', 'Bengal Gram'],
+    },
+    {
+      id: 'buyer-hubballi-apmc',
+      name: 'Hubballi-Dharwad Commercial Terminal Hub',
+      buyer_type: 'bulk_processor',
+      category_label: 'Regional Bulk Commodity Terminal & Processor',
+      address: 'Amargol APMC Complex, PB Road, Hubballi-Dharwad 580025',
+      district: 'Dharwad',
+      state: 'Karnataka',
+      pincode: '580025',
+      contact: '+91 836 222 3400',
+      operating_hours: 'Mon - Sat: 06:00 AM - 05:00 PM',
+      latitude: 15.4124,
+      longitude: 75.0512,
+      is_verified: true,
+      verification_source: 'Amargol APMC Bourse #KA-DHW-COMM-109',
+      rating: 4.9,
+      payment_terms: 'Direct e-NAM clearing / RTGS on weighment certificate',
+      accepted_commodities: ['Tomato', 'Byadagi Chilli', 'Onion', 'Soybean', 'Cotton', 'Maize'],
+    },
+    {
+      id: 'buyer-chikodi-exchange',
+      name: 'Chikodi Border Agricultural Exchange',
+      buyer_type: 'apmc_trader',
+      category_label: 'Border Interstate Trade Hub',
+      address: 'Nipani-Chikodi Highway, Chikodi 591201',
+      district: 'Belagavi',
+      state: 'Karnataka',
+      pincode: '591201',
+      contact: '+91 8338 272045',
+      operating_hours: 'Mon - Sat: 06:30 AM - 03:30 PM',
+      latitude: 16.4288,
+      longitude: 74.5955,
+      is_verified: true,
+      verification_source: 'Chikodi APMC Market Committee',
+      rating: 4.6,
+      payment_terms: 'Spot weighment UPI / Cash payment',
+      accepted_commodities: ['Soybean', 'Maize', 'Sugarcane', 'Wheat'],
+    },
+    {
+      id: 'buyer-bantwala-apmc',
+      name: 'Bantwala APMC Market Yard & Plantation Bourse',
+      buyer_type: 'apmc_trader',
+      category_label: 'Coastal Commercial Crop & Spices Mandi',
+      address: 'Kaikunje, Railway Station Road, B.C. Road, Bantwal 574219',
+      district: 'Dakshina Kannada',
+      state: 'Karnataka',
+      pincode: '574219',
+      contact: '+91 8255 230688',
+      operating_hours: 'Mon - Sat: 09:30 AM - 05:30 PM',
+      latitude: 12.8813,
+      longitude: 75.0340,
+      is_verified: true,
+      verification_source: 'Karnataka State APMC Directorate / AGMARKNET reporting center',
+      rating: 4.8,
+      payment_terms: 'Instant Cheque / NEFT on spot quality inspection',
+      accepted_commodities: ['Arecanut', 'Coconut', 'Copra', 'Paddy', 'Black Pepper'],
+    },
+    {
+      id: 'buyer-sahyadri-fpo',
+      name: 'Sahyadri Organic Farmers Producer Co. (FPO)',
+      buyer_type: 'fpo',
+      category_label: 'Farmer Producer Organization (FPO)',
+      address: 'Ujire-Belthangady Highway, Dakshina Kannada 574240',
+      district: 'Dakshina Kannada',
+      state: 'Karnataka',
+      pincode: '574240',
+      contact: '+91 8256 232190',
+      operating_hours: 'Mon - Sat: 08:30 AM - 05:30 PM',
+      latitude: 13.0042,
+      longitude: 75.2510,
+      is_verified: true,
+      verification_source: 'SFAC & NABARD registered Farmer Producer Company',
+      rating: 4.9,
+      payment_terms: 'FPO Direct Member/Farmer Account Transfer',
+      accepted_commodities: ['Arecanut', 'Coconut', 'Black Pepper', 'Organic Spices'],
+    },
+    {
+      id: 'buyer-bengaluru-yeshwanthpur',
+      name: 'Bengaluru Yeshwanthpur Apex Wholesale Yard',
+      buyer_type: 'bulk_processor',
+      category_label: 'State Capital Apex Terminal Market',
+      address: 'APMC Yard, Yeshwanthpur, Bengaluru 560022',
+      district: 'Bengaluru Urban',
+      state: 'Karnataka',
+      pincode: '560022',
+      contact: '+91 80 2337 1800',
+      operating_hours: 'Mon - Sun: 04:00 AM - 02:00 PM',
+      latitude: 13.0234,
+      longitude: 77.5512,
+      is_verified: true,
+      verification_source: 'KSAMB Apex Terminal Yard / National Benchmark',
+      rating: 4.9,
+      payment_terms: 'Apex clearing / Spot RTGS for bulk lots',
+      accepted_commodities: ['Tomato', 'Potato', 'Onion', 'Rice', 'Vegetables'],
+    },
+  ],
+  buyer_price_offers: [
+    // --- TOMATO OFFERS ---
+    {
+      id: 'offer-tom-kisan-direct',
+      buyer_id: 'buyer-kisan-direct-belagavi',
+      crop_name: 'Tomato',
+      category: 'Vegetables',
+      variety: 'Desi / Hybrid Field Fresh',
+      buying_price_per_kg: 18.5,
+      standard_unit: 'kg',
+      min_quantity: 20,
+      max_quantity: 2000,
+      quality_grade_required: 'Grade A',
+      quality_description: 'Firm, ripe red tomatoes without blemishes or pest marks',
+      data_source: 'verified_trader',
+      price_updated_at: '2026-11-24T18:00:00.000Z',
+    },
+    {
+      id: 'offer-tom-apmc-belagavi',
+      buyer_id: 'buyer-apmc-belagavi',
+      crop_name: 'Tomato',
+      category: 'Vegetables',
+      variety: 'Hybrid Field Fresh',
+      buying_price_per_kg: 21.0,
+      standard_unit: 'kg',
+      min_quantity: 50,
+      max_quantity: 15000,
+      quality_grade_required: 'Grade A',
+      quality_description: 'Standard wholesale auction lot, crate packed, sorted',
+      data_source: 'agmarknet_live',
+      price_updated_at: '2026-11-24T18:30:00.000Z',
+    },
+    {
+      id: 'offer-tom-gokak',
+      buyer_id: 'buyer-gokak-wholesale',
+      crop_name: 'Tomato',
+      category: 'Vegetables',
+      variety: 'Hybrid F1',
+      buying_price_per_kg: 22.5,
+      standard_unit: 'kg',
+      min_quantity: 40,
+      max_quantity: 5000,
+      quality_grade_required: 'Grade A',
+      quality_description: 'Crisp green-shoulder to full red, high shelf life',
+      data_source: 'verified_trader',
+      price_updated_at: '2026-11-24T17:45:00.000Z',
+    },
+    {
+      id: 'offer-tom-hubballi',
+      buyer_id: 'buyer-hubballi-apmc',
+      crop_name: 'Tomato',
+      category: 'Vegetables',
+      variety: 'Commercial F1 Hybrid',
+      buying_price_per_kg: 23.8,
+      standard_unit: 'kg',
+      min_quantity: 100,
+      max_quantity: 25000,
+      quality_grade_required: 'Grade A',
+      quality_description: 'Export & terminal grade bulk lots, electronic weighing',
+      data_source: 'agmarknet_live',
+      price_updated_at: '2026-11-24T18:15:00.000Z',
+    },
+    {
+      id: 'offer-tom-bengaluru',
+      buyer_id: 'buyer-bengaluru-yeshwanthpur',
+      crop_name: 'Tomato',
+      category: 'Vegetables',
+      variety: 'Apex Terminal Lot',
+      buying_price_per_kg: 25.0,
+      standard_unit: 'kg',
+      min_quantity: 500,
+      max_quantity: 50000,
+      quality_grade_required: 'Grade A',
+      quality_description: 'Bulk truckloads for capital metropolitan distribution',
+      data_source: 'agmarknet_live',
+      price_updated_at: '2026-11-24T16:00:00.000Z',
+    },
+
+    // --- ONION OFFERS ---
+    {
+      id: 'offer-on-kisan-direct',
+      buyer_id: 'buyer-kisan-direct-belagavi',
+      crop_name: 'Onion',
+      category: 'Vegetables',
+      variety: 'Bellary Red Medium',
+      buying_price_per_kg: 26.0,
+      standard_unit: 'kg',
+      min_quantity: 30,
+      max_quantity: 3000,
+      quality_grade_required: 'Grade A',
+      quality_description: 'Well-cured dry skin, no sprouting, medium 40-50mm size',
+      data_source: 'verified_trader',
+      price_updated_at: '2026-11-24T18:00:00.000Z',
+    },
+    {
+      id: 'offer-on-apmc-belagavi',
+      buyer_id: 'buyer-apmc-belagavi',
+      crop_name: 'Onion',
+      category: 'Vegetables',
+      variety: 'Bellary Red Premium',
+      buying_price_per_kg: 28.5,
+      standard_unit: 'kg',
+      min_quantity: 100,
+      max_quantity: 30000,
+      quality_grade_required: 'Grade A',
+      quality_description: 'Clean dried outer layer, double skin, sound bulb',
+      data_source: 'agmarknet_live',
+      price_updated_at: '2026-11-24T18:30:00.000Z',
+    },
+    {
+      id: 'offer-on-gokak',
+      buyer_id: 'buyer-gokak-wholesale',
+      crop_name: 'Onion',
+      category: 'Vegetables',
+      variety: 'Local Red',
+      buying_price_per_kg: 27.0,
+      standard_unit: 'kg',
+      min_quantity: 50,
+      max_quantity: 10000,
+      quality_grade_required: 'Grade A',
+      quality_description: 'Graded mesh bags accepted',
+      data_source: 'verified_trader',
+      price_updated_at: '2026-11-24T17:45:00.000Z',
+    },
+    {
+      id: 'offer-on-hubballi',
+      buyer_id: 'buyer-hubballi-apmc',
+      crop_name: 'Onion',
+      category: 'Vegetables',
+      variety: 'Bellary Red Export',
+      buying_price_per_kg: 30.5,
+      standard_unit: 'kg',
+      min_quantity: 100,
+      max_quantity: 50000,
+      quality_grade_required: 'Grade A',
+      quality_description: 'Big size 55mm+ uniform grade',
+      data_source: 'agmarknet_live',
+      price_updated_at: '2026-11-24T18:15:00.000Z',
+    },
+
+    // --- POTATO OFFERS ---
+    {
+      id: 'offer-pot-kisan-direct',
+      buyer_id: 'buyer-kisan-direct-belagavi',
+      crop_name: 'Potato',
+      category: 'Vegetables',
+      variety: 'Jyoti / Pukhraj',
+      buying_price_per_kg: 20.5,
+      standard_unit: 'kg',
+      min_quantity: 30,
+      max_quantity: 4000,
+      quality_grade_required: 'Grade A',
+      quality_description: 'Clean tubers without greening or cuts',
+      data_source: 'verified_trader',
+      price_updated_at: '2026-11-24T18:00:00.000Z',
+    },
+    {
+      id: 'offer-pot-apmc-belagavi',
+      buyer_id: 'buyer-apmc-belagavi',
+      crop_name: 'Potato',
+      category: 'Vegetables',
+      variety: 'Kufri Jyoti Standard',
+      buying_price_per_kg: 22.5,
+      standard_unit: 'kg',
+      min_quantity: 100,
+      max_quantity: 20000,
+      quality_grade_required: 'Grade A',
+      quality_description: 'Medium to large size table potato, gunny bag packed',
+      data_source: 'agmarknet_live',
+      price_updated_at: '2026-11-24T18:30:00.000Z',
+    },
+    {
+      id: 'offer-pot-hubballi',
+      buyer_id: 'buyer-hubballi-apmc',
+      crop_name: 'Potato',
+      category: 'Vegetables',
+      variety: 'Table Potato Large',
+      buying_price_per_kg: 23.0,
+      standard_unit: 'kg',
+      min_quantity: 100,
+      max_quantity: 30000,
+      quality_grade_required: 'Grade A',
+      quality_description: 'Uniform shape and dry storage grade',
+      data_source: 'agmarknet_live',
+      price_updated_at: '2026-11-24T18:15:00.000Z',
+    },
+
+    // --- MAIZE / CORN OFFERS ---
+    {
+      id: 'offer-mz-kisan-direct',
+      buyer_id: 'buyer-kisan-direct-belagavi',
+      crop_name: 'Maize',
+      category: 'Grains & Cereals',
+      variety: 'Yellow Feed Grain',
+      buying_price_per_kg: 22.0, // ₹2,200/qtl
+      standard_unit: 'kg',
+      min_quantity: 50,
+      max_quantity: 10000,
+      quality_grade_required: 'FAQ',
+      quality_description: 'Moisture below 14%, clean grain',
+      data_source: 'verified_trader',
+      price_updated_at: '2026-11-24T18:00:00.000Z',
+    },
+    {
+      id: 'offer-mz-apmc-belagavi',
+      buyer_id: 'buyer-apmc-belagavi',
+      crop_name: 'Maize',
+      category: 'Grains & Cereals',
+      variety: 'Yellow Hybrid Grain',
+      buying_price_per_kg: 23.5, // ₹2,350/qtl
+      standard_unit: 'kg',
+      min_quantity: 200,
+      max_quantity: 40000,
+      quality_grade_required: 'Grade A',
+      quality_description: 'Official MSP eligible lot, moisture below 13%',
+      data_source: 'agmarknet_live',
+      price_updated_at: '2026-11-24T18:30:00.000Z',
+    },
+    {
+      id: 'offer-mz-bailhongal',
+      buyer_id: 'buyer-bailhongal-trading',
+      crop_name: 'Maize',
+      category: 'Grains & Cereals',
+      variety: 'Commercial Cattle Feed Grade',
+      buying_price_per_kg: 24.0, // ₹2,400/qtl
+      standard_unit: 'kg',
+      min_quantity: 100,
+      max_quantity: 35000,
+      quality_grade_required: 'Grade A',
+      quality_description: 'Machine dried, free from weevils and stones',
+      data_source: 'verified_trader',
+      price_updated_at: '2026-11-24T17:30:00.000Z',
+    },
+    {
+      id: 'offer-mz-chikodi',
+      buyer_id: 'buyer-chikodi-exchange',
+      crop_name: 'Maize',
+      category: 'Grains & Cereals',
+      variety: 'Starch & Feed Quality',
+      buying_price_per_kg: 24.2, // ₹2,420/qtl
+      standard_unit: 'kg',
+      min_quantity: 100,
+      max_quantity: 25000,
+      quality_grade_required: 'Grade A',
+      quality_description: 'Clean bold kernels',
+      data_source: 'agmarknet_live',
+      price_updated_at: '2026-11-24T17:15:00.000Z',
+    },
+
+    // --- SOYBEAN OFFERS ---
+    {
+      id: 'offer-sb-apmc-belagavi',
+      buyer_id: 'buyer-apmc-belagavi',
+      crop_name: 'Soybean',
+      category: 'Oilseeds',
+      variety: 'Yellow Soybean Bold',
+      buying_price_per_kg: 46.0, // ₹4,600/qtl
+      standard_unit: 'kg',
+      min_quantity: 100,
+      max_quantity: 20000,
+      quality_grade_required: 'Grade A',
+      quality_description: 'Oil content > 18.5%, moisture < 10%',
+      data_source: 'agmarknet_live',
+      price_updated_at: '2026-11-24T18:30:00.000Z',
+    },
+    {
+      id: 'offer-sb-bailhongal',
+      buyer_id: 'buyer-bailhongal-trading',
+      crop_name: 'Soybean',
+      category: 'Oilseeds',
+      variety: 'Solvent Extraction Grade',
+      buying_price_per_kg: 47.5, // ₹4,750/qtl
+      standard_unit: 'kg',
+      min_quantity: 100,
+      max_quantity: 25000,
+      quality_grade_required: 'Grade A',
+      quality_description: 'Clean yellow bold seeds without pod fragments',
+      data_source: 'verified_trader',
+      price_updated_at: '2026-11-24T17:30:00.000Z',
+    },
+    {
+      id: 'offer-sb-chikodi',
+      buyer_id: 'buyer-chikodi-exchange',
+      crop_name: 'Soybean',
+      category: 'Oilseeds',
+      variety: 'Maharashtra Border Premium',
+      buying_price_per_kg: 48.5, // ₹4,850/qtl
+      standard_unit: 'kg',
+      min_quantity: 100,
+      max_quantity: 30000,
+      quality_grade_required: 'Grade A',
+      quality_description: 'High protein content lot',
+      data_source: 'agmarknet_live',
+      price_updated_at: '2026-11-24T17:15:00.000Z',
+    },
+
+    // --- COTTON OFFERS ---
+    {
+      id: 'offer-cot-apmc-belagavi',
+      buyer_id: 'buyer-apmc-belagavi',
+      crop_name: 'Cotton',
+      category: 'Commercial Crops',
+      variety: 'Medium Staple (Kapas)',
+      buying_price_per_kg: 68.0, // ₹6,800/qtl
+      standard_unit: 'kg',
+      min_quantity: 100,
+      max_quantity: 20000,
+      quality_grade_required: 'FAQ',
+      quality_description: 'Seed cotton clean picked without leaf trash',
+      data_source: 'agmarknet_live',
+      price_updated_at: '2026-11-24T18:30:00.000Z',
+    },
+    {
+      id: 'offer-cot-bailhongal',
+      buyer_id: 'buyer-bailhongal-trading',
+      crop_name: 'Cotton',
+      category: 'Commercial Crops',
+      variety: 'DCH-32 / Long Staple Kapas',
+      buying_price_per_kg: 71.5, // ₹7,150/qtl
+      standard_unit: 'kg',
+      min_quantity: 100,
+      max_quantity: 40000,
+      quality_grade_required: 'Grade A',
+      quality_description: 'High micronaire value, spotless white lint',
+      data_source: 'verified_trader',
+      price_updated_at: '2026-11-24T17:30:00.000Z',
+    },
+    {
+      id: 'offer-cot-hubballi',
+      buyer_id: 'buyer-hubballi-apmc',
+      crop_name: 'Cotton',
+      category: 'Commercial Crops',
+      variety: 'Premium Ginning Kapas',
+      buying_price_per_kg: 72.5, // ₹7,250/qtl
+      standard_unit: 'kg',
+      min_quantity: 200,
+      max_quantity: 50000,
+      quality_grade_required: 'Grade A',
+      quality_description: 'Terminal auction lot with instant ginning receipt',
+      data_source: 'agmarknet_live',
+      price_updated_at: '2026-11-24T18:15:00.000Z',
+    },
+
+    // --- PADDY / RICE OFFERS ---
+    {
+      id: 'offer-paddy-belagavi',
+      buyer_id: 'buyer-apmc-belagavi',
+      crop_name: 'Paddy',
+      category: 'Grains & Cereals',
+      variety: 'Sona Masoori Raw Paddy',
+      buying_price_per_kg: 26.5, // ₹2,650/qtl
+      standard_unit: 'kg',
+      min_quantity: 200,
+      max_quantity: 30000,
+      quality_grade_required: 'Grade A',
+      quality_description: 'Moisture < 14%, foreign matter < 1%',
+      data_source: 'agmarknet_live',
+      price_updated_at: '2026-11-24T18:30:00.000Z',
+    },
+    {
+      id: 'offer-paddy-bantwala',
+      buyer_id: 'buyer-bantwala-apmc',
+      crop_name: 'Paddy',
+      category: 'Grains & Cereals',
+      variety: 'MO4 / Jaya Red Rice Paddy',
+      buying_price_per_kg: 25.0, // ₹2,500/qtl
+      standard_unit: 'kg',
+      min_quantity: 100,
+      max_quantity: 15000,
+      quality_grade_required: 'FAQ',
+      quality_description: 'Coastal Karnataka boiled rice mill grade',
+      data_source: 'agmarknet_live',
+      price_updated_at: '2026-11-24T16:45:00.000Z',
+    },
+
+    // --- ARECANUT OFFERS ---
+    {
+      id: 'offer-areca-old-bantwala',
+      buyer_id: 'buyer-bantwala-apmc',
+      crop_name: 'Arecanut',
+      category: 'Commercial Crops',
+      variety: 'Chali / Old Variety Cqca',
+      buying_price_per_kg: 402.0, // ₹40,200/qtl
+      standard_unit: 'kg',
+      min_quantity: 20,
+      max_quantity: 5000,
+      quality_grade_required: 'Grade A',
+      quality_description: 'Properly matured, sun dried chali without fungus',
+      data_source: 'agmarknet_live',
+      price_updated_at: '2026-11-24T16:45:00.000Z',
+    },
+    {
+      id: 'offer-areca-new-bantwala',
+      buyer_id: 'buyer-bantwala-apmc',
+      crop_name: 'Arecanut',
+      category: 'Commercial Crops',
+      variety: 'New Variety Chali',
+      buying_price_per_kg: 330.0, // ₹33,000/qtl
+      standard_unit: 'kg',
+      min_quantity: 20,
+      max_quantity: 8000,
+      quality_grade_required: 'Grade A',
+      quality_description: 'Current season new crop chali',
+      data_source: 'agmarknet_live',
+      price_updated_at: '2026-11-24T16:45:00.000Z',
+    },
+    {
+      id: 'offer-areca-sahyadri',
+      buyer_id: 'buyer-sahyadri-fpo',
+      crop_name: 'Arecanut',
+      category: 'Commercial Crops',
+      variety: 'Certified Organic Chali',
+      buying_price_per_kg: 340.0, // ₹34,000/qtl
+      standard_unit: 'kg',
+      min_quantity: 25,
+      max_quantity: 10000,
+      quality_grade_required: 'Grade A',
+      quality_description: 'FPO member direct purchase with organic premium bonus',
+      data_source: 'verified_trader',
+      price_updated_at: '2026-11-24T17:00:00.000Z',
+    },
+
+    // --- COCONUT OFFERS ---
+    {
+      id: 'offer-coco-bantwala',
+      buyer_id: 'buyer-bantwala-apmc',
+      crop_name: 'Coconut',
+      category: 'Commercial Crops',
+      variety: 'De-husked Mature Nut',
+      buying_price_per_kg: 26.8, // ₹2,680/qtl (or ₹24-27/kg)
+      standard_unit: 'kg',
+      min_quantity: 50,
+      max_quantity: 10000,
+      quality_grade_required: 'Grade A',
+      quality_description: 'Fully matured medium-large round nuts with water sound',
+      data_source: 'agmarknet_live',
+      price_updated_at: '2026-11-24T16:45:00.000Z',
+    },
+    {
+      id: 'offer-coco-sahyadri',
+      buyer_id: 'buyer-sahyadri-fpo',
+      crop_name: 'Coconut',
+      category: 'Commercial Crops',
+      variety: 'Fresh Harvested Nut',
+      buying_price_per_kg: 28.0,
+      standard_unit: 'kg',
+      min_quantity: 50,
+      max_quantity: 8000,
+      quality_grade_required: 'Grade A',
+      quality_description: 'Direct procurement for FPO virgin coconut oil processing',
+      data_source: 'verified_trader',
+      price_updated_at: '2026-11-24T17:00:00.000Z',
+    },
+
+    // --- CHILLI OFFERS ---
+    {
+      id: 'offer-chilli-hubballi',
+      buyer_id: 'buyer-hubballi-apmc',
+      crop_name: 'Chilli',
+      category: 'Spices',
+      variety: 'Byadagi Kaddi (Grade A)',
+      buying_price_per_kg: 320.0, // ₹32,000/qtl
+      standard_unit: 'kg',
+      min_quantity: 25,
+      max_quantity: 5000,
+      quality_grade_required: 'Grade A',
+      quality_description: 'Wrinkled deep red pods, high color value (ASTA 150+), mild pungency',
+      data_source: 'agmarknet_live',
+      price_updated_at: '2026-11-24T18:15:00.000Z',
+    },
+  ],
+  farmer_selling_enquiries: [
+    {
+      id: 'enq-demo-1001',
+      farmer_id: 'farmer-patil-seed-id',
+      farmer_name: 'Basavaraj Patil',
+      farmer_phone: '+91 98455 33102',
+      buyer_id: 'buyer-apmc-belagavi',
+      buyer_name: 'Belagavi Main APMC Licensed Commission House',
+      crop_name: 'Tomato',
+      category: 'Vegetables',
+      quantity: 500,
+      unit: 'kg',
+      quality_grade: 'Grade A',
+      offered_price_per_unit: 21.0,
+      expected_price_per_unit: 22.0,
+      estimated_distance_km: 7.8,
+      estimated_transport_cost: 213.6,
+      estimated_other_expenses: 32.5,
+      estimated_gross_revenue: 10500.0,
+      estimated_net_profit: 10253.9,
+      preferred_sale_date: '2026-11-26',
+      delivery_mode: 'farmer_delivery',
+      farmer_notes: 'Freshly harvested F1 hybrid tomatoes, crate packed. Ready for morning auction inspection.',
+      status: 'accepted',
+      buyer_response_notes: 'Auction slot #14 reserved. Arrive before 07:30 AM at Gate 2 weighing bridge.',
+      created_at: '2026-11-24T10:15:00.000Z',
+      updated_at: '2026-11-24T11:45:00.000Z',
+    },
+  ],
+  support_tickets: [],
+  password_reset_tokens: [],
+  farms: [],
+  farm_plots: [],
 });
 
 class MarketplaceStore {
@@ -494,13 +1171,17 @@ class MarketplaceStore {
       if (fs.existsSync(STORE_PATH)) {
         const raw = fs.readFileSync(STORE_PATH, 'utf8');
         const parsed = JSON.parse(raw);
+        let needsPersist = false;
         // Ensure default seeded products exist if empty
         if (!parsed.marketplace_products || parsed.marketplace_products.length === 0) {
           const initial = getInitialState();
           parsed.marketplace_products = initial.marketplace_products;
           parsed.inventory = initial.inventory;
           parsed.marketplace_reviews = initial.marketplace_reviews;
-          this.persist(parsed);
+          parsed.crop_buyers = initial.crop_buyers;
+          parsed.buyer_price_offers = initial.buyer_price_offers;
+          parsed.farmer_selling_enquiries = initial.farmer_selling_enquiries || [];
+          needsPersist = true;
         } else {
           // Deduplicate products on load to prevent any persisted duplicate records
           const seenIds = new Set();
@@ -513,6 +1194,34 @@ class MarketplaceStore {
             seenKeys.add(key);
             return true;
           });
+
+          // Ensure crop_buyers & offers exist in existing JSON stores
+          if (!parsed.crop_buyers || parsed.crop_buyers.length === 0) {
+            const initial = getInitialState();
+            parsed.crop_buyers = initial.crop_buyers;
+            parsed.buyer_price_offers = initial.buyer_price_offers;
+            parsed.farmer_selling_enquiries = parsed.farmer_selling_enquiries || initial.farmer_selling_enquiries || [];
+            needsPersist = true;
+          }
+        }
+        if (!Array.isArray(parsed.support_tickets)) {
+          parsed.support_tickets = [];
+          needsPersist = true;
+        }
+        if (!Array.isArray(parsed.password_reset_tokens)) {
+          parsed.password_reset_tokens = [];
+          needsPersist = true;
+        }
+        if (!Array.isArray(parsed.farms)) {
+          parsed.farms = [];
+          needsPersist = true;
+        }
+        if (!Array.isArray(parsed.farm_plots)) {
+          parsed.farm_plots = [];
+          needsPersist = true;
+        }
+        if (needsPersist) {
+          this.persist(parsed);
         }
         return parsed;
       }
@@ -541,6 +1250,19 @@ class MarketplaceStore {
     ) || null;
   }
 
+  findUsersByNormalizedEmail(email) {
+    if (!email) return [];
+    const clean = email.trim().toLowerCase();
+    return this.data.users.filter((u) => u.email && u.email.trim().toLowerCase() === clean);
+  }
+
+  findUsersBySupabaseAuthId(supabaseAuthId) {
+    if (!supabaseAuthId) return [];
+    return this.data.users.filter(
+      (u) => u.supabase_auth_id === supabaseAuthId || (u.auth_provider === 'google' && u.id === supabaseAuthId)
+    );
+  }
+
   findUserById(id) {
     return this.data.users.find((u) => u.id === id) || null;
   }
@@ -549,10 +1271,15 @@ class MarketplaceStore {
     const id = userData.id || crypto.randomUUID();
     const newUser = {
       id,
+      supabase_auth_id: userData.supabase_auth_id || null,
       full_name: userData.full_name,
       email: userData.email ? userData.email.toLowerCase().trim() : null,
       mobile_number: userData.mobile_number ? userData.mobile_number.trim() : null,
-      password_hash: userData.password_hash,
+      avatar_url: userData.avatar_url || null,
+      auth_provider: userData.auth_provider || 'legacy',
+      email_verified: Boolean(userData.email_verified),
+      onboarding_completed: userData.onboarding_completed !== undefined ? Boolean(userData.onboarding_completed) : true,
+      password_hash: userData.password_hash || null,
       role: userData.role || 'buyer',
       district: userData.district || 'Belagavi',
       state: userData.state || 'Karnataka',
@@ -563,6 +1290,269 @@ class MarketplaceStore {
     this.data.users.push(newUser);
     this.persist();
     return newUser;
+  }
+
+  resolveOrCreateGoogleUser({ supabaseAuthId, email, emailVerified, fullName, avatarUrl }) {
+    if (!supabaseAuthId || !email) {
+      const err = new Error('Google account ID and verified email are required.');
+      err.statusCode = 400;
+      err.code = 'INVALID_GOOGLE_PROFILE';
+      throw err;
+    }
+
+    if (!emailVerified) {
+      const err = new Error('Your Google email address must be verified before signing in.');
+      err.statusCode = 403;
+      err.code = 'EMAIL_NOT_VERIFIED';
+      throw err;
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    const byAuthId = this.findUsersBySupabaseAuthId(supabaseAuthId);
+    const byEmail = this.findUsersByNormalizedEmail(cleanEmail);
+
+    if (byAuthId.length > 1 || byEmail.length > 1) {
+      const err = new Error(
+        'Multiple accounts match this Google identity. Please contact support to merge your records safely.'
+      );
+      err.statusCode = 409;
+      err.code = 'ACCOUNT_MATCH_AMBIGUOUS';
+      throw err;
+    }
+
+    if (byAuthId.length === 1 && byEmail.length === 1 && byAuthId[0].id !== byEmail[0].id) {
+      const err = new Error(
+        'Ambiguous account match detected between Google ID and email. Sign-in was halted to protect your data.'
+      );
+      err.statusCode = 409;
+      err.code = 'ACCOUNT_MATCH_AMBIGUOUS';
+      throw err;
+    }
+
+    if (byAuthId.length === 1 && byAuthId[0].email && byAuthId[0].email.trim().toLowerCase() !== cleanEmail) {
+      const err = new Error(
+        'Verified Google email does not match the linked AgriSphere account. Please contact support.'
+      );
+      err.statusCode = 409;
+      err.code = 'ACCOUNT_MATCH_AMBIGUOUS';
+      throw err;
+    }
+
+    const existingUser = byAuthId[0] || byEmail[0] || null;
+    const now = new Date().toISOString();
+
+    if (existingUser) {
+      // Preserve existing user ID, role, seller profile, listings, orders, and legacy password_hash
+      existingUser.supabase_auth_id = supabaseAuthId;
+      existingUser.email = cleanEmail;
+      existingUser.email_verified = true;
+      existingUser.auth_provider = 'google';
+      if (avatarUrl) {
+        existingUser.avatar_url = avatarUrl;
+      }
+      if (!existingUser.full_name && fullName) {
+        existingUser.full_name = fullName.trim();
+      }
+      if (existingUser.onboarding_completed === undefined) {
+        existingUser.onboarding_completed = true;
+      }
+      existingUser.last_login_at = now;
+      existingUser.updated_at = now;
+      this.persist();
+
+      const sellerProfile = this.findSellerProfileByUserId(existingUser.id);
+      return {
+        user: existingUser,
+        sellerProfile,
+        needsOnboarding: existingUser.onboarding_completed === false,
+        isNewUser: false,
+      };
+    }
+
+    const displayName = (fullName || '').trim() || cleanEmail.split('@')[0];
+    const newUser = this.createUser({
+      id: supabaseAuthId,
+      supabase_auth_id: supabaseAuthId,
+      full_name: displayName,
+      email: cleanEmail,
+      avatar_url: avatarUrl || null,
+      auth_provider: 'google',
+      email_verified: true,
+      onboarding_completed: false,
+      password_hash: null,
+      role: 'buyer',
+      district: 'Belagavi',
+      state: 'Karnataka',
+    });
+
+    newUser.last_login_at = now;
+    this.persist();
+
+    return {
+      user: newUser,
+      sellerProfile: null,
+      needsOnboarding: true,
+      isNewUser: true,
+    };
+  }
+
+  completeGoogleOnboarding(userId, onboardingData) {
+    const user = this.findUserById(userId);
+    if (!user) {
+      const err = new Error('User account not found.');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const allowedRoles = ['farmer', 'buyer', 'shop', 'fpo'];
+    const accountType = onboardingData.accountType;
+    if (!allowedRoles.includes(accountType)) {
+      const err = new Error('Account type must be farmer, buyer, shop, or fpo.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const existingSeller = this.findSellerProfileByUserId(user.id);
+
+    // If user already completed onboarding and already has a role/profile, prevent duplicate setup
+    if (user.onboarding_completed === true && existingSeller) {
+      return {
+        user,
+        sellerProfile: existingSeller,
+        needsOnboarding: false,
+      };
+    }
+
+    // Preserve privileged/existing admin role if somehow called, otherwise set chosen accountType
+    if (user.role !== 'admin') {
+      user.role = accountType;
+    }
+    if (onboardingData.district) user.district = onboardingData.district.trim();
+    if (onboardingData.state) user.state = onboardingData.state.trim();
+    if (onboardingData.pincode) user.pincode = onboardingData.pincode.trim();
+    if (onboardingData.mobile_number) user.mobile_number = onboardingData.mobile_number.trim();
+    user.onboarding_completed = true;
+    user.updated_at = new Date().toISOString();
+
+    let sellerProfile = existingSeller;
+    const isSellerRole = ['farmer', 'shop', 'fpo'].includes(user.role);
+    if (isSellerRole && !sellerProfile) {
+      sellerProfile = this.createSellerProfile({
+        user_id: user.id,
+        seller_type: user.role,
+        business_name:
+          onboardingData.business_name?.trim() || `${user.full_name}'s ${user.role === 'farmer' ? 'Farm' : user.role === 'fpo' ? 'FPO' : 'Agri Store'}`,
+        contact_number: user.mobile_number || 'Not provided',
+        email: user.email,
+        address:
+          onboardingData.address?.trim() ||
+          `${onboardingData.village?.trim() || user.district}, ${user.state}`,
+        village: onboardingData.village?.trim() || null,
+        taluk: onboardingData.taluk?.trim() || null,
+        district: user.district || 'Belagavi',
+        state: user.state || 'Karnataka',
+        pincode: user.pincode || '590001',
+        gstin: onboardingData.gstin?.trim() || null,
+        verification_status: 'pending',
+        is_verified_badge: false,
+      });
+    } else {
+      this.persist();
+    }
+
+    return {
+      user,
+      sellerProfile,
+      needsOnboarding: false,
+    };
+  }
+
+  updateUserPassword(userId, passwordHash) {
+    const user = this.findUserById(userId);
+    if (!user) return null;
+    user.password_hash = passwordHash;
+    user.updated_at = new Date().toISOString();
+    this.persist();
+    return user;
+  }
+
+  // --- Password Reset Tokens (Hashed, Single-Use, Expiring) ---
+  invalidateUserResetTokens(userId) {
+    if (!Array.isArray(this.data.password_reset_tokens)) {
+      this.data.password_reset_tokens = [];
+      return;
+    }
+    const now = new Date().toISOString();
+    let changed = false;
+    for (const tokenRecord of this.data.password_reset_tokens) {
+      if (tokenRecord.user_id === userId && !tokenRecord.used_at) {
+        tokenRecord.used_at = now;
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.persist();
+    }
+  }
+
+  createPasswordResetToken({ userId, tokenHash, expiresAt }) {
+    if (!Array.isArray(this.data.password_reset_tokens)) {
+      this.data.password_reset_tokens = [];
+    }
+    this.invalidateUserResetTokens(userId);
+    const record = {
+      id: crypto.randomUUID(),
+      user_id: userId,
+      token_hash: tokenHash,
+      expires_at: expiresAt,
+      used_at: null,
+      created_at: new Date().toISOString(),
+    };
+    this.data.password_reset_tokens.push(record);
+    this.persist();
+    return record;
+  }
+
+  findPasswordResetTokenByHash(tokenHash) {
+    if (!Array.isArray(this.data.password_reset_tokens) || !tokenHash) return null;
+    return this.data.password_reset_tokens.find((t) => t.token_hash === tokenHash) || null;
+  }
+
+  markPasswordResetTokenUsed(tokenId) {
+    if (!Array.isArray(this.data.password_reset_tokens)) return null;
+    const record = this.data.password_reset_tokens.find((t) => t.id === tokenId);
+    if (!record) return null;
+    record.used_at = new Date().toISOString();
+    this.persist();
+    return record;
+  }
+
+  // --- Support Tickets ---
+  createSupportTicket(ticketData) {
+    if (!Array.isArray(this.data.support_tickets)) {
+      this.data.support_tickets = [];
+    }
+    const ticket = {
+      id: crypto.randomUUID(),
+      ticket_id: ticketData.ticket_id,
+      name: ticketData.name,
+      email: ticketData.email,
+      category: ticketData.category,
+      subject: ticketData.subject,
+      description: ticketData.description,
+      location: ticketData.location || '',
+      attachment_meta: ticketData.attachment_meta || null,
+      status: 'open',
+      created_at: new Date().toISOString(),
+    };
+    this.data.support_tickets.unshift(ticket);
+    this.persist();
+    return ticket;
+  }
+
+  findSupportTicketByTicketId(ticketId) {
+    if (!Array.isArray(this.data.support_tickets) || !ticketId) return null;
+    return this.data.support_tickets.find((t) => t.ticket_id === ticketId) || null;
   }
 
   // --- Seller Profiles ---
@@ -1440,6 +2430,307 @@ class MarketplaceStore {
       total_shops: this.data.marketplace_shops.length,
       pending_shops: this.data.marketplace_shops.filter((s) => !s.is_verified).length,
     };
+  }
+
+  // --- Location-Based Crop Buyers & Profit Discovery Engine ---
+  discoverBuyers({
+    crop = 'Tomato',
+    category = 'All',
+    quantity = 100,
+    unit = 'kg',
+    grade = 'Grade A',
+    minExpectedPrice = null,
+    userLat = 15.8595,
+    userLng = 74.5075,
+    maxDistanceKm = null,
+    transportSettings = {},
+    sortBy = 'net_profit', // 'net_profit' | 'gross_revenue' | 'price' | 'distance'
+  } = {}) {
+    const lat = userLat != null ? Number(userLat) : 15.8595;
+    const lng = userLng != null ? Number(userLng) : 74.5075;
+    const qty = Math.max(1, Number(quantity) || 100);
+    const unitLower = (unit || 'kg').toLowerCase();
+
+    // Convert to kg for uniform calculation
+    const qtyKg = unitLower === 'quintal' || unitLower === 'qtl'
+      ? qty * 100
+      : unitLower === 'ton' || unitLower === 'tonne'
+      ? qty * 1000
+      : qty;
+    const qtyQuintals = qtyKg / 100;
+
+    // Transport Rates with configurable defaults
+    const baseFare = Number(transportSettings.baseFare ?? 120); // base dispatch fee ₹
+    const ratePerKm = Number(transportSettings.ratePerKm ?? 12); // ₹ per km
+    const loadingPerQuintal = Number(transportSettings.loadingPerQuintal ?? 15); // ₹ per quintal
+    const packagingPerKg = Number(transportSettings.packagingPerKg ?? 0.5); // ₹ per kg
+    const otherCharges = Number(transportSettings.otherCharges ?? 10); // ₹ miscellaneous/weighment
+
+    const targetCrop = (crop || '').trim().toLowerCase();
+    const targetCategory = (category || 'All').trim().toLowerCase();
+
+    if (!this.data.buyer_price_offers) {
+      this.data.buyer_price_offers = getInitialState().buyer_price_offers;
+    }
+    if (!this.data.crop_buyers) {
+      this.data.crop_buyers = getInitialState().crop_buyers;
+    }
+
+    // Filter offers matching crop and grade
+    const matchingOffers = this.data.buyer_price_offers.filter((offer) => {
+      if (targetCrop && targetCrop !== 'all') {
+        const offerCrop = offer.crop_name.toLowerCase();
+        if (!offerCrop.includes(targetCrop) && !targetCrop.includes(offerCrop)) {
+          return false;
+        }
+      }
+      if (targetCategory && targetCategory !== 'all' && offer.category.toLowerCase() !== targetCategory) {
+        return false;
+      }
+      return true;
+    });
+
+    const evaluatedBuyers = [];
+
+    for (const offer of matchingOffers) {
+      const buyer = this.data.crop_buyers.find((b) => b.id === offer.buyer_id);
+      if (!buyer) continue;
+
+      const distanceKm = calculateDistanceKm(lat, lng, buyer.latitude, buyer.longitude);
+      if (maxDistanceKm != null && distanceKm != null && distanceKm > Number(maxDistanceKm)) {
+        continue;
+      }
+
+      const grossRevenue = Math.round(qtyKg * offer.buying_price_per_kg * 100) / 100;
+      const transportCost = Math.round((baseFare + ((distanceKm || 0) * ratePerKm)) * 100) / 100;
+      const loadingCost = Math.round((qtyQuintals * loadingPerQuintal) * 100) / 100;
+      const packagingCost = Math.round((qtyKg * packagingPerKg) * 100) / 100;
+      const otherCost = Math.round(otherCharges * 100) / 100;
+
+      const totalEstimatedExpenses = Math.round(
+        (transportCost + loadingCost + packagingCost + otherCost) * 100
+      ) / 100;
+
+      const netProfit = Math.round((grossRevenue - totalEstimatedExpenses) * 100) / 100;
+      const effectiveNetPricePerKg = Math.round((netProfit / qtyKg) * 100) / 100;
+      const profitMarginPct = grossRevenue > 0
+        ? Math.round((netProfit / grossRevenue) * 1000) / 10
+        : 0;
+
+      evaluatedBuyers.push({
+        id: `${buyer.id}__${offer.id}`,
+        buyer_id: buyer.id,
+        offer_id: offer.id,
+        name: buyer.name,
+        buyer_type: buyer.buyer_type,
+        category_label: buyer.category_label,
+        address: buyer.address,
+        district: buyer.district,
+        state: buyer.state,
+        pincode: buyer.pincode,
+        contact: buyer.contact,
+        operating_hours: buyer.operating_hours,
+        latitude: buyer.latitude,
+        longitude: buyer.longitude,
+        position: [buyer.latitude, buyer.longitude],
+        is_verified: buyer.is_verified,
+        verification_source: buyer.verification_source,
+        rating: buyer.rating,
+        payment_terms: buyer.payment_terms,
+
+        // Offer specifics
+        crop_name: offer.crop_name,
+        category: offer.category,
+        variety: offer.variety,
+        offered_price_per_kg: offer.buying_price_per_kg,
+        offered_price_per_quintal: Math.round(offer.buying_price_per_kg * 100),
+        min_quantity: offer.min_quantity,
+        max_quantity: offer.max_quantity,
+        quality_grade_required: offer.quality_grade_required,
+        quality_description: offer.quality_description,
+        data_source: offer.data_source,
+        price_updated_at: offer.price_updated_at,
+
+        // Profit & Geometry metrics
+        distanceKm,
+        calculatedForQuantity: {
+          requestedQuantity: qty,
+          requestedUnit: unit,
+          quantityInKg: qtyKg,
+          quantityInQuintals: qtyQuintals,
+        },
+        financials: {
+          grossRevenue,
+          expensesBreakdown: {
+            transportCost,
+            loadingCost,
+            packagingCost,
+            otherCharges: otherCost,
+            baseFare,
+            ratePerKm,
+          },
+          totalEstimatedExpenses,
+          netProfit,
+          effectiveNetPricePerKg,
+          profitMarginPct,
+        },
+      });
+    }
+
+    // Sort evaluated buyers
+    if (sortBy === 'distance') {
+      evaluatedBuyers.sort((a, b) => (a.distanceKm ?? 9999) - (b.distanceKm ?? 9999));
+    } else if (sortBy === 'price' || sortBy === 'price_desc') {
+      evaluatedBuyers.sort((a, b) => b.offered_price_per_kg - a.offered_price_per_kg);
+    } else if (sortBy === 'gross_revenue') {
+      evaluatedBuyers.sort((a, b) => b.financials.grossRevenue - a.financials.grossRevenue);
+    } else {
+      // Default: net_profit descending
+      evaluatedBuyers.sort((a, b) => b.financials.netProfit - a.financials.netProfit);
+    }
+
+    // Benchmark Analytics
+    let bestNetProfitBuyer = null;
+    let highestPriceBuyer = null;
+    let closestBuyer = null;
+    let recommendationReason = '';
+
+    if (evaluatedBuyers.length > 0) {
+      bestNetProfitBuyer = [...evaluatedBuyers].sort((a, b) => b.financials.netProfit - a.financials.netProfit)[0];
+      highestPriceBuyer = [...evaluatedBuyers].sort((a, b) => b.offered_price_per_kg - a.offered_price_per_kg)[0];
+      closestBuyer = [...evaluatedBuyers].sort((a, b) => (a.distanceKm ?? 9999) - (b.distanceKm ?? 9999))[0];
+
+      if (bestNetProfitBuyer.buyer_id !== highestPriceBuyer.buyer_id) {
+        const profitDiff = Math.round((bestNetProfitBuyer.financials.netProfit - highestPriceBuyer.financials.netProfit) * 100) / 100;
+        const transportDiff = Math.round((highestPriceBuyer.financials.expensesBreakdown.transportCost - bestNetProfitBuyer.financials.expensesBreakdown.transportCost) * 100) / 100;
+        recommendationReason = `${bestNetProfitBuyer.name} yields the highest Net Profit of ₹${bestNetProfitBuyer.financials.netProfit.toLocaleString('en-IN')}. Even though ${highestPriceBuyer.name} offers ₹${highestPriceBuyer.offered_price_per_kg}/kg, their distance of ${highestPriceBuyer.distanceKm} km incurs ₹${transportDiff.toLocaleString('en-IN')} extra in transport expenses, making ${bestNetProfitBuyer.name} ₹${profitDiff.toLocaleString('en-IN')} more profitable overall.`;
+      } else {
+        recommendationReason = `${bestNetProfitBuyer.name} is recommended: it gives the highest net profit of ₹${bestNetProfitBuyer.financials.netProfit.toLocaleString('en-IN')} with competitive unit pricing and a nearby distance of ${bestNetProfitBuyer.distanceKm} km.`;
+      }
+
+      // Mark best options with badges
+      evaluatedBuyers.forEach((b) => {
+        b.isBestNetProfit = b.id === bestNetProfitBuyer.id;
+        b.isHighestPrice = b.id === highestPriceBuyer.id;
+        b.isClosest = b.id === closestBuyer.id;
+      });
+    }
+
+    return {
+      query: {
+        crop,
+        category,
+        quantity: qty,
+        unit,
+        quantityInKg: qtyKg,
+        grade,
+        userLat: lat,
+        userLng: lng,
+        maxDistanceKm,
+      },
+      transportSettings: {
+        baseFare,
+        ratePerKm,
+        loadingPerQuintal,
+        packagingPerKg,
+        otherCharges,
+      },
+      totalMatches: evaluatedBuyers.length,
+      recommendation: {
+        bestBuyerId: bestNetProfitBuyer ? bestNetProfitBuyer.id : null,
+        bestBuyerName: bestNetProfitBuyer ? bestNetProfitBuyer.name : null,
+        bestNetProfit: bestNetProfitBuyer ? bestNetProfitBuyer.financials.netProfit : 0,
+        highestPricePerKg: highestPriceBuyer ? highestPriceBuyer.offered_price_per_kg : 0,
+        reason: recommendationReason,
+      },
+      buyers: evaluatedBuyers,
+    };
+  }
+
+  getAllBuyers({ district = null, userLat = null, userLng = null } = {}) {
+    const lat = userLat != null ? Number(userLat) : null;
+    const lng = userLng != null ? Number(userLng) : null;
+
+    if (!this.data.crop_buyers) {
+      this.data.crop_buyers = getInitialState().crop_buyers;
+    }
+
+    return this.data.crop_buyers.map((buyer) => {
+      const distanceKm = lat != null && lng != null
+        ? calculateDistanceKm(lat, lng, buyer.latitude, buyer.longitude)
+        : null;
+      const offers = (this.data.buyer_price_offers || []).filter((o) => o.buyer_id === buyer.id);
+      return {
+        ...buyer,
+        position: [buyer.latitude, buyer.longitude],
+        distanceKm,
+        total_offers: offers.length,
+        available_commodities: offers.map((o) => o.crop_name),
+      };
+    }).sort((a, b) => (a.distanceKm ?? 9999) - (b.distanceKm ?? 9999));
+  }
+
+  createSellingEnquiry(enquiryData) {
+    const id = `enq-${Date.now()}`;
+    const newEnquiry = {
+      id,
+      farmer_id: enquiryData.farmer_id || 'farmer-guest',
+      farmer_name: enquiryData.farmer_name || 'AgriSphere Farmer',
+      farmer_phone: enquiryData.farmer_phone,
+      farmer_email: enquiryData.farmer_email || null,
+      buyer_id: enquiryData.buyer_id,
+      buyer_name: enquiryData.buyer_name,
+      offer_id: enquiryData.offer_id || null,
+      crop_name: enquiryData.crop_name,
+      category: enquiryData.category || 'Vegetables',
+      quantity: Number(enquiryData.quantity),
+      unit: enquiryData.unit || 'kg',
+      quality_grade: enquiryData.quality_grade || 'Grade A',
+      offered_price_per_unit: Number(enquiryData.offered_price_per_unit),
+      expected_price_per_unit: Number(enquiryData.expected_price_per_unit || enquiryData.offered_price_per_unit),
+      estimated_distance_km: Number(enquiryData.estimated_distance_km || 0),
+      estimated_transport_cost: Number(enquiryData.estimated_transport_cost || 0),
+      estimated_other_expenses: Number(enquiryData.estimated_other_expenses || 0),
+      estimated_gross_revenue: Number(enquiryData.estimated_gross_revenue || 0),
+      estimated_net_profit: Number(enquiryData.estimated_net_profit || 0),
+      preferred_sale_date: enquiryData.preferred_sale_date || new Date().toISOString().split('T')[0],
+      delivery_mode: enquiryData.delivery_mode || 'farmer_delivery',
+      farmer_notes: enquiryData.farmer_notes || '',
+      status: 'pending',
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+
+    if (!this.data.farmer_selling_enquiries) {
+      this.data.farmer_selling_enquiries = [];
+    }
+    this.data.farmer_selling_enquiries.unshift(newEnquiry);
+    this.persist();
+    return newEnquiry;
+  }
+
+  listSellingEnquiries({ farmerId = null } = {}) {
+    if (!this.data.farmer_selling_enquiries) {
+      this.data.farmer_selling_enquiries = [];
+    }
+    let enquiries = [...this.data.farmer_selling_enquiries];
+    if (farmerId && farmerId !== 'all') {
+      enquiries = enquiries.filter((e) => e.farmer_id === farmerId || e.farmer_id === 'farmer-guest');
+    }
+    return enquiries.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  }
+
+  updateEnquiryStatus(enquiryId, status, responseNotes = '') {
+    if (!this.data.farmer_selling_enquiries) return null;
+    const item = this.data.farmer_selling_enquiries.find((e) => e.id === enquiryId);
+    if (!item) return null;
+    item.status = status;
+    if (responseNotes) {
+      item.buyer_response_notes = responseNotes;
+    }
+    item.updated_at = new Date().toISOString();
+    this.persist();
+    return item;
   }
 }
 

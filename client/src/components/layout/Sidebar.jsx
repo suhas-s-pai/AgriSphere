@@ -56,7 +56,6 @@ const bottomNavItems = [
   { name: 'Notifications', path: '/notifications', icon: Bell },
   { name: 'Help & Support', path: '/help-support', icon: HelpCircle },
 ];
-
 const Sidebar = ({ isMobileOpen, onCloseMobile, isCollapsed, onToggleCollapse }) => {
   const location = useLocation();
   const { city, district } = useLocationContext();
@@ -215,21 +214,30 @@ const Sidebar = ({ isMobileOpen, onCloseMobile, isCollapsed, onToggleCollapse })
               }`}
               title={user.full_name || 'Farmer Profile'}
             >
-              <div className="w-8 h-8 rounded-full bg-[#15803D] text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-xs">
-                {user.full_name
-                  ? user.full_name
-                      .split(' ')
-                      .map((n) => n[0])
-                      .slice(0, 2)
-                      .join('')
-                      .toUpperCase()
-                  : 'FP'}
-              </div>
+              {user.avatar_url ? (
+                <img
+                  src={user.avatar_url}
+                  alt={user.full_name || 'Google Profile'}
+                  referrerPolicy="no-referrer"
+                  className="w-8 h-8 rounded-full object-cover border border-emerald-200 shrink-0 shadow-xs"
+                />
+              ) : (
+                <div className="w-8 h-8 rounded-full bg-[#15803D] text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-xs">
+                  {user.full_name
+                    ? user.full_name
+                        .split(' ')
+                        .map((n) => n[0])
+                        .slice(0, 2)
+                        .join('')
+                        .toUpperCase()
+                    : 'FP'}
+                </div>
+              )}
               {!isCollapsed && (
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-semibold text-[#1F2937] truncate">{user.full_name}</p>
-                  <p className="text-[11px] text-[#64748B] truncate">
-                    {user.district ? `${user.district} Farmer` : (city || district ? `${city || district} Farmer` : 'Progressive Farmer')}
+                  <p className="text-[10px] text-[#64748B] truncate">
+                    {user.email || (user.district ? `${user.district} Farmer` : 'Google Account')}
                   </p>
                 </div>
               )}
@@ -241,15 +249,15 @@ const Sidebar = ({ isMobileOpen, onCloseMobile, isCollapsed, onToggleCollapse })
               className={`pt-2 mt-2 border-t border-slate-200 flex items-center text-[#15803D] hover:bg-emerald-50/70 rounded-lg transition-colors ${
                 isCollapsed ? 'justify-center p-1' : 'gap-2.5 px-2 py-1.5'
               }`}
-              title="Farmer Sign In"
+              title="Continue with Google"
             >
               <div className="w-8 h-8 rounded-full bg-emerald-100 text-[#15803D] font-bold text-xs flex items-center justify-center shrink-0">
                 <LogIn className="w-4 h-4" />
               </div>
               {!isCollapsed && (
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-bold text-[#14532D] truncate">Farmer Sign In</p>
-                  <p className="text-[10px] text-[#64748B] truncate">Login / Register</p>
+                  <p className="text-xs font-bold text-[#14532D] truncate">Sign In</p>
+                  <p className="text-[10px] text-[#64748B] truncate">Continue with Google</p>
                 </div>
               )}
             </NavLink>

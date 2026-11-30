@@ -31,14 +31,25 @@ router.post('/detect', async (req, res) => {
 
     const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
 
-    const promptText = `You are a plant pathologist and agronomist. Analyze this crop leaf photo. The user indicates this might be ${crop || 'a crop plant'}. 
-Identify:
-1. Disease or Pest Name (Common and Scientific)
-2. Pathogen / Cause
-3. Severity Assessment (Low, Medium, High, Severe)
-4. Recommended Organic / Biological Control
-5. Recommended Chemical Treatment (ICAR/CIBRC approved dosages)
-Format response as clear JSON with keys: diseaseName, pathogen, severity, organicTreatment, chemicalTreatment, confidence.`;
+    const promptText = `You are an Indian plant pathologist and entomologist supporting farmers (including Karnataka agro-climatic zones: Malnad, Coastal, Northern Dry, and Southern Transition). Analyze this crop image carefully. The user indicates the crop may be: ${crop || 'an agricultural or horticultural crop'}.
+
+CRITICAL RULES:
+- Clearly classify whether the visible issue appears to be a Fungal/Bacterial/Viral Disease, an Insect/Mite Pest, or an Abiotic/Nutrient Deficiency (or healthy/unclear).
+- Do NOT claim certainty if the photo is blurry or ambiguous; state confidence honestly and suggest likely look-alikes to rule out.
+- Never invent pesticide dosages; give CIBRC/ICAR-aligned active ingredients with a reminder to follow product label instructions, PPE, and Pre-Harvest Interval (PHI).
+
+Return strict JSON with keys:
+- category ("Disease" | "Pest" | "Nutrient Deficiency" | "Healthy / Unclear")
+- diseaseName (Common and Scientific name)
+- pathogen (Pathogen, pest species, or nutrient imbalance)
+- severity ("Low" | "Medium" | "High" | "Severe")
+- observedSymptoms (concise visual cues noticed in the image)
+- lookAlikesToCheck (similar disease/pest/nutrient issues to compare before acting)
+- organicTreatment (cultural, sanitation, and biological IPM options)
+- chemicalTreatment (verified active ingredients if appropriate, with safety/PHI warning)
+- expertAdviceTrigger (when to consult KVK / local agricultural officer)
+- confidence (integer 0-100)
+- analysis (2-3 sentence summary explaining that this is preliminary visual screening, not a confirmed lab diagnosis)`;
 
     const payload = {
       contents: [
@@ -81,6 +92,9 @@ Format response as clear JSON with keys: diseaseName, pathogen, severity, organi
 
     return res.status(200).json({
       status: 'success',
+      isConfirmedDiagnosis: false,
+      disclaimer:
+        'Preliminary AI visual screening only — NOT a confirmed laboratory diagnosis. Compare symptoms carefully and consult a local KVK agronomist before chemical spraying.',
       diagnosis,
     });
   } catch (error) {

@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { supabase } from '../lib/supabase.js';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api/v1';
 
@@ -10,16 +11,29 @@ const apiClient = axios.create({
   timeout: 10000,
 });
 
-// Request Interceptor to automatically attach JWT auth token
+// Request Interceptor to attach fresh Supabase Google OAuth access token (with automatic refresh)
 apiClient.interceptors.request.use(
-  (config) => {
+  async (config) => {
     try {
-      const token = localStorage.getItem('agrisphere_auth_token');
-      if (token) {
+      let token = config.headers?.Authorization?.replace(/^Bearer\s+/i, '') || null;
+
+      if (!token && supabase) {
+        const { data } = await supabase.auth.getSession();
+        token = data?.session?.access_token || null;
+        if (token) {
+          localStorage.setItem('agrisphere_auth_token', token);
+        }
+      }
+
+      if (!token) {
+        token = localStorage.getItem('agrisphere_auth_token');
+      }
+
+      if (token && !config.headers.Authorization) {
         config.headers.Authorization = `Bearer ${token}`;
       }
     } catch {
-      // ignore
+      // ignore storage/session errors
     }
     return config;
   },
@@ -45,13 +59,39 @@ export const checkBackendHealth = async () => {
   }
 };
 
-// Authentication Endpoints
+// Authentication Endpoints (Google OAuth + Onboarding)
 export const authApi = {
-  register: (userData) => apiClient.post('/auth/register', userData),
-  login: (credentials) => apiClient.post('/auth/login', credentials),
+  syncGoogleSession: (accessToken) =>
+    apiClient.post(
+      '/auth/google/session',
+      {},
+      accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : undefined
+    ),
+  completeOnboarding: (data) => apiClient.post('/auth/onboarding', data),
+  logout: () => apiClient.post('/auth/logout'),
   getMe: () => apiClient.get('/auth/me'),
   upgradeToSeller: (sellerData) => apiClient.post('/auth/upgrade-to-seller', sellerData),
-  forgotPassword: (data) => apiClient.post('/auth/forgot-password', data),
+};
+
+// Farmer Help & Support Endpoints
+export const supportApi = {
+  getCategories: () => apiClient.get('/support/categories'),
+  submitTicket: (formData) =>
+    apiClient.post('/support/tickets', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+      timeout: 25000,
+    }),
+};
+
+// Farm & Land Boundary Measurement Endpoints
+export const farmApi = {
+  getMyFarm: () => apiClient.get('/farms/me'),
+  upsertFarmProfile: (data) => apiClient.put('/farms/me', data),
+  createPlot: (data) => apiClient.post('/farms/plots', data),
+  updatePlot: (plotId, data) => apiClient.put(`/farms/plots/${plotId}`, data),
+  deletePlot: (plotId) => apiClient.delete(`/farms/plots/${plotId}`),
 };
 
 // Seller Profile Endpoints
@@ -110,6 +150,15 @@ export const shopApi = {
   listShops: (params) => apiClient.get('/marketplace/shops', { params }),
   suggestShop: (shopData) => apiClient.post('/marketplace/shops/suggest', shopData),
   verifyShop: (id, verified) => apiClient.post(`/marketplace/shops/verify/${id}`, { verified }),
+};
+
+// Crop Buyers & Farmer Selling Profit Endpoints
+export const buyerApi = {
+  discoverBuyers: (params) => apiClient.get('/marketplace/buyers/discover', { params }),
+  getAllBuyers: (params) => apiClient.get('/marketplace/buyers/all', { params }),
+  submitEnquiry: (data) => apiClient.post('/marketplace/buyers/enquiry', data),
+  getEnquiries: (params) => apiClient.get('/marketplace/buyers/enquiries', { params }),
+  updateEnquiryStatus: (id, data) => apiClient.patch(`/marketplace/buyers/enquiry/${id}/status`, data),
 };
 
 // Saved Delivery Addresses

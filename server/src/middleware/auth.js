@@ -1,13 +1,243 @@
 import jwt from 'jsonwebtoken';
 import marketplaceStore from '../db/marketplaceStore.js';
+import { supabase, isConfigured, hasServiceRoleKey } from '../config/supabase.js';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'agrisphere-dev-secret-key-2026';
+
+let customSupabaseAuthVerifier = null;
+
+/**
+ * Override Supabase `auth.getUser(token)` in automated tests.
+ * Pass null to restore real Supabase client verification.
+ */
+export function setSupabaseAuthVerifierForTesting(verifierFn) {
+  customSupabaseAuthVerifier = verifierFn;
+}
 
 export const generateToken = (payload) => {
   return jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' });
 };
 
-export const authenticateToken = (req, res, next) => {
+/**
+ * Inspect JWT header/issuer purely to route verification between Supabase Auth
+ * (ES256 / RS256 / Supabase-issued HS256) and legacy AgriSphere HS256 tokens.
+ * NEVER trusts decoded claims as authenticated.
+ */
+function inspectUnverifiedJwtMetadata(token) {
+  try {
+    const decoded = jwt.decode(token, { complete: true });
+    if (!decoded || typeof decoded !== 'object') {
+      return { alg: null, iss: null, isSupabaseToken: false };
+    }
+    const alg = decoded.header?.alg || null;
+    const iss = typeof decoded.payload?.iss === 'string' ? decoded.payload.iss : null;
+    const isSupabaseIssuer = Boolean(iss && iss.includes('/auth/v1'));
+    const isAsymmetricAlg = Boolean(alg && alg !== 'HS256');
+    return {
+      alg,
+      iss,
+      isSupabaseToken: isSupabaseIssuer || isAsymmetricAlg,
+    };
+  } catch {
+    return { alg: null, iss: null, isSupabaseToken: false };
+  }
+}
+
+function isGoogleProviderUser(authUser) {
+  const primaryProvider = authUser?.app_metadata?.provider;
+  const providers = Array.isArray(authUser?.app_metadata?.providers)
+    ? authUser.app_metadata.providers
+    : [];
+  const identities = Array.isArray(authUser?.identities) ? authUser.identities : [];
+
+  return (
+    primaryProvider === 'google' ||
+    providers.includes('google') ||
+    identities.some((ident) => ident?.provider === 'google')
+  );
+}
+
+function isEmailVerified(authUser) {
+  return Boolean(
+    authUser?.email_confirmed_at ||
+      authUser?.confirmed_at ||
+      authUser?.user_metadata?.email_verified === true
+  );
+}
+
+async function syncSupabaseProfileRow(resolved) {
+  if (!isConfigured || !hasServiceRoleKey || !supabase || !resolved?.user) return;
+  const { user } = resolved;
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!uuidRegex.test(String(user.id || ''))) return;
+
+  try {
+    await supabase.from('profiles').upsert(
+      {
+        id: user.id,
+        full_name: user.full_name,
+        email: user.email,
+        avatar_url: user.avatar_url || null,
+        auth_provider: 'google',
+        onboarding_completed: Boolean(user.onboarding_completed),
+        role: user.role,
+        district: user.district || 'Belagavi',
+        state: user.state || 'Karnataka',
+        pincode: user.pincode || null,
+        last_login_at: user.last_login_at || new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'id' }
+    );
+  } catch (err) {
+    console.warn('[SUPABASE PROFILE SYNC SKIPPED]', err?.message || err);
+  }
+}
+
+export async function verifySupabaseAccessToken(token) {
+  let authUser = null;
+
+  if (customSupabaseAuthVerifier) {
+    authUser = await customSupabaseAuthVerifier(token);
+  } else if (isConfigured && supabase) {
+    const { data, error } = await supabase.auth.getUser(token);
+    if (error || !data?.user) {
+      const meta = inspectUnverifiedJwtMetadata(token);
+      console.warn(
+        `[AUTH SUPABASE GETUSER FAILED] alg=${meta.alg || 'unknown'} status=${error?.status || 'none'} message=${error?.message || 'no user returned'}`
+      );
+      const err = new Error('Invalid or expired Google session token. Please sign in with Google again.');
+      err.statusCode = 401;
+      err.code = 'SUPABASE_TOKEN_INVALID';
+      throw err;
+    }
+    authUser = data.user;
+  } else {
+    const err = new Error(
+      'Backend Supabase authentication is not configured. Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_ANON_KEY) to server/.env and restart the backend.'
+    );
+    err.statusCode = 503;
+    err.code = 'SUPABASE_SERVER_NOT_CONFIGURED';
+    throw err;
+  }
+
+  if (!authUser) {
+    const err = new Error('Invalid or expired Google session token.');
+    err.statusCode = 401;
+    err.code = 'SUPABASE_TOKEN_INVALID';
+    throw err;
+  }
+
+  if (!isGoogleProviderUser(authUser)) {
+    const err = new Error('Only Google OAuth sign-in is permitted for AgriSphere accounts.');
+    err.statusCode = 403;
+    err.code = 'PROVIDER_NOT_ALLOWED';
+    throw err;
+  }
+
+  const email = authUser.email;
+  const emailVerified = isEmailVerified(authUser);
+  const fullName =
+    authUser.user_metadata?.full_name ||
+    authUser.user_metadata?.name ||
+    (email ? email.split('@')[0] : 'AgriSphere User');
+  const avatarUrl =
+    authUser.user_metadata?.avatar_url || authUser.user_metadata?.picture || null;
+
+  const resolved = marketplaceStore.resolveOrCreateGoogleUser({
+    supabaseAuthId: authUser.id,
+    email,
+    emailVerified,
+    fullName,
+    avatarUrl,
+  });
+
+  await syncSupabaseProfileRow(resolved);
+  return resolved;
+}
+
+async function resolveBearerSession(token, { requireSupabaseAuth = false } = {}) {
+  const tokenMeta = inspectUnverifiedJwtMetadata(token);
+  const supabaseVerifierAvailable = Boolean(customSupabaseAuthVerifier || (isConfigured && supabase));
+
+  // 1. Always verify with Supabase Auth when required, when token is a Supabase/asymmetric JWT, or when Supabase verifier is active
+  if (requireSupabaseAuth || tokenMeta.isSupabaseToken || supabaseVerifierAvailable) {
+    try {
+      const supabaseResolved = await verifySupabaseAccessToken(token);
+      return {
+        ...supabaseResolved,
+        authProvider: 'google',
+      };
+    } catch (supabaseErr) {
+      // Never pass Supabase/asymmetric tokens or explicit policy/config failures to legacy HS256 jwt.verify
+      if (
+        requireSupabaseAuth ||
+        tokenMeta.isSupabaseToken ||
+        supabaseErr?.code === 'SUPABASE_SERVER_NOT_CONFIGURED' ||
+        supabaseErr?.code === 'ACCOUNT_MATCH_AMBIGUOUS' ||
+        supabaseErr?.code === 'PROVIDER_NOT_ALLOWED' ||
+        supabaseErr?.code === 'EMAIL_NOT_VERIFIED' ||
+        process.env.ALLOW_LEGACY_JWT_SESSIONS === 'false'
+      ) {
+        throw supabaseErr;
+      }
+      // Only genuine pre-migration HS256 AgriSphere tokens may check legacy JWT fallback below
+    }
+  }
+
+  // 2. Legacy HS256 JWT compatibility for already-authenticated sessions during cutover
+  if (process.env.ALLOW_LEGACY_JWT_SESSIONS !== 'false') {
+    const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+    const user = marketplaceStore.findUserById(decoded.userId || decoded.id);
+    if (!user) {
+      const err = new Error('Invalid session or user no longer exists.');
+      err.statusCode = 401;
+      throw err;
+    }
+    return {
+      user,
+      sellerProfile: marketplaceStore.findSellerProfileByUserId(user.id),
+      needsOnboarding: user.onboarding_completed === false,
+      authProvider: user.auth_provider || 'legacy',
+    };
+  }
+
+  const err = new Error('Invalid or expired authentication token.');
+  err.statusCode = 401;
+  throw err;
+}
+
+export const authenticateSupabaseGoogleToken = async (req, res, next) => {
+  const authHeader = req.headers['authorization'];
+  const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.split(' ')[1] : null;
+
+  if (!token) {
+    return res.status(401).json({
+      status: 'error',
+      code: 'AUTH_TOKEN_MISSING',
+      message: 'Google access token is required.',
+    });
+  }
+
+  try {
+    const resolved = await resolveBearerSession(token, { requireSupabaseAuth: true });
+    req.user = resolved.user;
+    req.sellerProfile = resolved.sellerProfile;
+    req.authNeedsOnboarding = Boolean(resolved.needsOnboarding);
+    req.authProvider = resolved.authProvider;
+    return next();
+  } catch (err) {
+    const status = err.statusCode || 401;
+    console.warn(`[GOOGLE AUTH ERROR] status=${status} code=${err.code || 'AUTH_FAILED'} message=${err.message}`);
+    return res.status(status).json({
+      status: 'error',
+      code: err.code || 'AUTH_TOKEN_INVALID',
+      message: err.message || 'Invalid or expired Google session token.',
+    });
+  }
+};
+
+export const authenticateToken = async (req, res, next) => {
   const authHeader = req.headers['authorization'];
   const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.split(' ')[1] : null;
 
@@ -19,44 +249,39 @@ export const authenticateToken = (req, res, next) => {
   }
 
   try {
-    const decoded = jwt.verify(token, JWT_SECRET);
-    const user = marketplaceStore.findUserById(decoded.userId || decoded.id);
-
-    if (!user) {
-      return res.status(401).json({
-        status: 'error',
-        message: 'Invalid session or user no longer exists.',
-      });
-    }
-
-    req.user = user;
-    req.sellerProfile = marketplaceStore.findSellerProfileByUserId(user.id);
-    next();
+    const resolved = await resolveBearerSession(token);
+    req.user = resolved.user;
+    req.sellerProfile = resolved.sellerProfile;
+    req.authNeedsOnboarding = Boolean(resolved.needsOnboarding);
+    req.authProvider = resolved.authProvider;
+    return next();
   } catch (err) {
-    return res.status(403).json({
+    const status = err.statusCode || 403;
+    console.warn(`[AUTH TOKEN ERROR] status=${status} code=${err.code || 'AUTH_TOKEN_INVALID'} message=${err.message}`);
+    return res.status(status).json({
       status: 'error',
-      message: 'Invalid or expired authentication token.',
+      code: err.code || 'AUTH_TOKEN_INVALID',
+      message: err.message || 'Invalid or expired authentication token.',
     });
   }
 };
 
-export const optionalAuth = (req, res, next) => {
+export const optionalAuth = async (req, res, next) => {
   const authHeader = req.headers['authorization'];
   const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.split(' ')[1] : null;
 
   if (token) {
     try {
-      const decoded = jwt.verify(token, JWT_SECRET);
-      const user = marketplaceStore.findUserById(decoded.userId || decoded.id);
-      if (user) {
-        req.user = user;
-        req.sellerProfile = marketplaceStore.findSellerProfileByUserId(user.id);
-      }
+      const resolved = await resolveBearerSession(token);
+      req.user = resolved.user;
+      req.sellerProfile = resolved.sellerProfile;
+      req.authNeedsOnboarding = Boolean(resolved.needsOnboarding);
+      req.authProvider = resolved.authProvider;
     } catch {
       // ignore optional auth errors
     }
   }
-  next();
+  return next();
 };
 
 export const requireRole = (allowedRoles) => {
@@ -71,8 +296,7 @@ export const requireRole = (allowedRoles) => {
 
     const userRole = req.user.role;
     const isSeller = ['farmer', 'shop', 'fpo', 'supplier'].includes(userRole);
-    
-    // Check if role matches directly or matches 'seller' generic role
+
     const hasRole = roles.includes(userRole) || (roles.includes('seller') && isSeller);
 
     if (!hasRole && userRole !== 'admin') {
@@ -82,7 +306,7 @@ export const requireRole = (allowedRoles) => {
       });
     }
 
-    next();
+    return next();
   };
 };
 
@@ -93,5 +317,5 @@ export const requireAdmin = (req, res, next) => {
       message: 'Access restricted to AgriSphere platform administrators.',
     });
   }
-  next();
+  return next();
 };

@@ -1,15 +1,24 @@
+import './env.js';
 import { createClient } from '@supabase/supabase-js';
-import dotenv from 'dotenv';
 
-dotenv.config();
+const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
+const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+const anonKey = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim();
 
-const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
+const isPlaceholder = (val) =>
+  !val ||
+  val === 'undefined' ||
+  val.includes('your-supabase-project-id') ||
+  val.includes('your-supabase-service-role-key') ||
+  val.includes('your-supabase-anon-key');
+
+const hasServiceRoleKey = !isPlaceholder(serviceRoleKey);
+const supabaseKey = hasServiceRoleKey ? serviceRoleKey : (!isPlaceholder(anonKey) ? anonKey : '');
 
 let supabase = null;
 let isConfigured = false;
 
-if (supabaseUrl && supabaseKey && !supabaseUrl.includes('your-supabase-project-id')) {
+if (!isPlaceholder(supabaseUrl) && supabaseKey) {
   try {
     supabase = createClient(supabaseUrl, supabaseKey, {
       auth: {
@@ -18,13 +27,21 @@ if (supabaseUrl && supabaseKey && !supabaseUrl.includes('your-supabase-project-i
       },
     });
     isConfigured = true;
-    console.log('✅ Supabase Client initialized successfully.');
+    if (hasServiceRoleKey) {
+      console.log('✅ Supabase Client initialized successfully (service role).');
+    } else {
+      console.log(
+        '✅ Supabase Auth verification initialized (anon key). Add SUPABASE_SERVICE_ROLE_KEY in server/.env for server-side PostgreSQL writes.'
+      );
+    }
   } catch (error) {
     console.warn('⚠️ Failed to initialize Supabase client:', error.message);
   }
 } else {
-  console.log('ℹ️ Supabase credentials not found or placeholder in .env. Using robust persistent store.');
+  console.log(
+    'ℹ️ Supabase credentials not found or placeholder in .env. Using persistent store.'
+  );
 }
 
-export { supabase, isConfigured };
+export { supabase, isConfigured, hasServiceRoleKey, supabaseUrl };
 export default supabase;

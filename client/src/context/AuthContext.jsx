@@ -1,11 +1,14 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { authApi, sellerApi } from '../services/api.js';
+import { supabase, isSupabaseAuthConfigured } from '../lib/supabase.js';
 
 const AuthContext = createContext(null);
 
 const TOKEN_KEY = 'agrisphere_auth_token';
 const USER_KEY = 'agrisphere_auth_user';
 const SELLER_KEY = 'agrisphere_auth_seller';
+const POST_AUTH_REDIRECT_KEY = 'agrisphere_post_auth_redirect';
+const PREFERRED_ROLE_KEY = 'agrisphere_preferred_role';
 
 export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(() => {
@@ -34,116 +37,248 @@ export const AuthProvider = ({ children }) => {
     }
   });
 
+  const [needsOnboarding, setNeedsOnboarding] = useState(false);
+  const [isInitializing, setIsInitializing] = useState(true);
   const [loading, setLoading] = useState(false);
   const [authModalState, setAuthModalState] = useState({
     isOpen: false,
-    mode: 'login', // 'login' or 'register'
-    initialRole: 'buyer', // 'farmer', 'shop', 'buyer', 'fpo'
+    initialRole: 'farmer',
   });
+  const inFlightSyncRef = useRef({ token: null, promise: null });
 
-  // Verify session on mount if token exists
-  useEffect(() => {
-    if (token) {
-      authApi.getMe()
-        .then((res) => {
-          if (res?.data?.data) {
-            const { user: refreshedUser, sellerProfile: refreshedSeller } = res.data.data;
-            setUser(refreshedUser);
-            setSellerProfile(refreshedSeller);
-            localStorage.setItem(USER_KEY, JSON.stringify(refreshedUser));
-            if (refreshedSeller) {
-              localStorage.setItem(SELLER_KEY, JSON.stringify(refreshedSeller));
-            } else {
-              localStorage.removeItem(SELLER_KEY);
-            }
-          }
-        })
-        .catch(() => {
-          // Token invalid or expired
-          logout();
-        });
-    }
-  }, [token]);
+  const persistSessionData = useCallback((accessToken, nextUser, nextSeller, onboardingFlag = false) => {
+    setToken(accessToken || null);
+    setUser(nextUser || null);
+    setSellerProfile(nextSeller || null);
+    setNeedsOnboarding(Boolean(onboardingFlag));
 
-  const login = async (identifier, password) => {
-    setLoading(true);
     try {
-      const res = await authApi.login({ identifier, password });
-      const { token: newToken, user: newUser, sellerProfile: newSeller } = res.data.data;
+      if (accessToken) localStorage.setItem(TOKEN_KEY, accessToken);
+      else localStorage.removeItem(TOKEN_KEY);
 
-      setToken(newToken);
-      setUser(newUser);
-      setSellerProfile(newSeller || null);
+      if (nextUser) localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
+      else localStorage.removeItem(USER_KEY);
 
-      localStorage.setItem(TOKEN_KEY, newToken);
-      localStorage.setItem(USER_KEY, JSON.stringify(newUser));
-      if (newSeller) {
-        localStorage.setItem(SELLER_KEY, JSON.stringify(newSeller));
-      } else {
-        localStorage.removeItem(SELLER_KEY);
-      }
-
-      closeAuthModal();
-      return { success: true, user: newUser, sellerProfile: newSeller };
-    } catch (error) {
-      const msg = error?.response?.data?.message || 'Login failed. Please check your credentials.';
-      return { success: false, message: msg };
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const register = async (formData) => {
-    setLoading(true);
-    try {
-      const res = await authApi.register(formData);
-      const { token: newToken, user: newUser, sellerProfile: newSeller } = res.data.data;
-
-      setToken(newToken);
-      setUser(newUser);
-      setSellerProfile(newSeller || null);
-
-      localStorage.setItem(TOKEN_KEY, newToken);
-      localStorage.setItem(USER_KEY, JSON.stringify(newUser));
-      if (newSeller) {
-        localStorage.setItem(SELLER_KEY, JSON.stringify(newSeller));
-      } else {
-        localStorage.removeItem(SELLER_KEY);
-      }
-
-      closeAuthModal();
-      return { success: true, user: newUser, sellerProfile: newSeller };
-    } catch (error) {
-      const msg = error?.response?.data?.message || 'Registration failed. Please verify the entered information.';
-      return { success: false, message: msg };
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const forgotPassword = async (email) => {
-    setLoading(true);
-    try {
-      const res = await authApi.forgotPassword({ email });
-      return { success: true, message: res?.data?.message || 'Password reset instructions have been sent.' };
-    } catch (error) {
-      const msg = error?.response?.data?.message || 'Failed to send password reset request. Please check the email address.';
-      return { success: false, message: msg };
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const logout = () => {
-    setToken(null);
-    setUser(null);
-    setSellerProfile(null);
-    try {
-      localStorage.removeItem(TOKEN_KEY);
-      localStorage.removeItem(USER_KEY);
-      localStorage.removeItem(SELLER_KEY);
+      if (nextSeller) localStorage.setItem(SELLER_KEY, JSON.stringify(nextSeller));
+      else localStorage.removeItem(SELLER_KEY);
     } catch {
-      // ignore
+      // ignore storage write failures
+    }
+  }, []);
+
+  const clearLocalSession = useCallback(() => {
+    persistSessionData(null, null, null, false);
+  }, [persistSessionData]);
+
+  const syncGoogleSessionWithBackend = useCallback(
+    async (accessToken) => {
+      if (!accessToken) {
+        clearLocalSession();
+        return { success: false, message: 'No active Google session found.' };
+      }
+
+      if (
+        inFlightSyncRef.current.token === accessToken &&
+        inFlightSyncRef.current.promise
+      ) {
+        return inFlightSyncRef.current.promise;
+      }
+
+      const syncPromise = (async () => {
+        try {
+          const res = await authApi.syncGoogleSession(accessToken);
+          const payload = res?.data?.data;
+          if (!payload?.user) {
+            throw new Error('Invalid authentication response from server.');
+          }
+
+          persistSessionData(
+            accessToken,
+            payload.user,
+            payload.sellerProfile || null,
+            Boolean(payload.needsOnboarding)
+          );
+
+          return {
+            success: true,
+            user: payload.user,
+            sellerProfile: payload.sellerProfile || null,
+            needsOnboarding: Boolean(payload.needsOnboarding),
+          };
+        } catch (error) {
+          const msg =
+            error?.response?.data?.message ||
+            'Unable to verify your Google account with AgriSphere.';
+          clearLocalSession();
+          return {
+            success: false,
+            code: error?.response?.data?.code || 'GOOGLE_SESSION_SYNC_FAILED',
+            message: msg,
+          };
+        } finally {
+          if (inFlightSyncRef.current.token === accessToken) {
+            inFlightSyncRef.current = { token: null, promise: null };
+          }
+        }
+      })();
+
+      inFlightSyncRef.current = { token: accessToken, promise: syncPromise };
+      return syncPromise;
+    },
+    [clearLocalSession, persistSessionData]
+  );
+
+  // Restore Supabase OAuth session & listen for token refreshes / sign-out
+  useEffect(() => {
+    let mounted = true;
+
+    const bootstrapSession = async () => {
+      try {
+        if (supabase) {
+          const { data, error } = await supabase.auth.getSession();
+          if (!error && data?.session?.access_token) {
+            await syncGoogleSessionWithBackend(data.session.access_token);
+            if (mounted) setIsInitializing(false);
+            return;
+          }
+        }
+
+        // Fallback check if an existing session token is stored during migration
+        const savedToken = localStorage.getItem(TOKEN_KEY);
+        if (savedToken) {
+          try {
+            const res = await authApi.getMe();
+            const payload = res?.data?.data;
+            if (mounted && payload?.user) {
+              persistSessionData(
+                savedToken,
+                payload.user,
+                payload.sellerProfile || null,
+                Boolean(payload.needsOnboarding)
+              );
+            }
+          } catch {
+            if (mounted) clearLocalSession();
+          }
+        }
+      } finally {
+        if (mounted) setIsInitializing(false);
+      }
+    };
+
+    bootstrapSession();
+
+    let subscription = null;
+    if (supabase) {
+      const { data } = supabase.auth.onAuthStateChange(async (event, session) => {
+        if (!mounted) return;
+        if (event === 'SIGNED_OUT') {
+          clearLocalSession();
+          return;
+        }
+        if ((event === 'TOKEN_REFRESHED' || event === 'SIGNED_IN') && session?.access_token) {
+          await syncGoogleSessionWithBackend(session.access_token);
+        }
+      });
+      subscription = data?.subscription || null;
+    }
+
+    return () => {
+      mounted = false;
+      if (subscription) subscription.unsubscribe();
+    };
+  }, [clearLocalSession, persistSessionData, syncGoogleSessionWithBackend]);
+
+  const signInWithGoogle = async ({ redirectToPath = '/dashboard', preferredRole = null } = {}) => {
+    if (!isSupabaseAuthConfigured || !supabase) {
+      return {
+        success: false,
+        message:
+          'Google Sign-In is not configured yet. Please set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your client environment.',
+      };
+    }
+
+    setLoading(true);
+    try {
+      try {
+        sessionStorage.setItem(POST_AUTH_REDIRECT_KEY, redirectToPath || '/dashboard');
+        if (preferredRole) {
+          sessionStorage.setItem(PREFERRED_ROLE_KEY, preferredRole);
+        } else {
+          sessionStorage.removeItem(PREFERRED_ROLE_KEY);
+        }
+      } catch {
+        // ignore sessionStorage errors
+      }
+
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback`,
+          queryParams: {
+            access_type: 'offline',
+            prompt: 'select_account',
+          },
+        },
+      });
+
+      if (error) {
+        return {
+          success: false,
+          message: error.message || 'Unable to start Google authentication.',
+        };
+      }
+
+      return { success: true };
+    } catch (error) {
+      return {
+        success: false,
+        message: error?.message || 'Google authentication failed to initialize.',
+      };
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const completeOnboarding = async (onboardingData) => {
+    setLoading(true);
+    try {
+      const res = await authApi.completeOnboarding(onboardingData);
+      const payload = res?.data?.data;
+      if (payload?.user) {
+        persistSessionData(
+          token,
+          payload.user,
+          payload.sellerProfile || null,
+          false
+        );
+      }
+      return {
+        success: true,
+        user: payload?.user,
+        sellerProfile: payload?.sellerProfile || null,
+      };
+    } catch (error) {
+      return {
+        success: false,
+        message:
+          error?.response?.data?.message || 'Unable to complete account setup.',
+      };
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const logout = async () => {
+    setLoading(true);
+    try {
+      if (supabase) {
+        await supabase.auth.signOut();
+      }
+      await authApi.logout().catch(() => {});
+    } finally {
+      clearLocalSession();
+      setLoading(false);
     }
   };
 
@@ -152,12 +287,7 @@ export const AuthProvider = ({ children }) => {
     try {
       const res = await authApi.upgradeToSeller(sellerData);
       const { user: updatedUser, sellerProfile: newSeller } = res.data.data;
-
-      setUser(updatedUser);
-      setSellerProfile(newSeller);
-      localStorage.setItem(USER_KEY, JSON.stringify(updatedUser));
-      localStorage.setItem(SELLER_KEY, JSON.stringify(newSeller));
-
+      persistSessionData(token, updatedUser, newSeller, false);
       return { success: true, sellerProfile: newSeller };
     } catch (error) {
       const msg = error?.response?.data?.message || 'Failed to create seller profile.';
@@ -188,14 +318,16 @@ export const AuthProvider = ({ children }) => {
       const res = await sellerApi.uploadDocument(docData);
       return { success: true, document: res.data.data };
     } catch (error) {
-      return { success: false, message: error?.response?.data?.message || 'Document submission failed.' };
+      return {
+        success: false,
+        message: error?.response?.data?.message || 'Document submission failed.',
+      };
     }
   };
 
-  const openAuthModal = useCallback((mode = 'login', initialRole = 'buyer') => {
+  const openAuthModal = useCallback((_mode = 'login', initialRole = 'farmer') => {
     setAuthModalState({
       isOpen: true,
-      mode,
       initialRole,
     });
   }, []);
@@ -205,7 +337,11 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const isSeller = Boolean(user && ['farmer', 'shop', 'fpo', 'supplier'].includes(user.role));
-  const isVerifiedSeller = Boolean(sellerProfile && sellerProfile.verification_status === 'approved' && sellerProfile.is_verified_badge);
+  const isVerifiedSeller = Boolean(
+    sellerProfile &&
+      sellerProfile.verification_status === 'approved' &&
+      sellerProfile.is_verified_badge
+  );
   const isAuthenticated = Boolean(token && user);
 
   const value = {
@@ -213,16 +349,19 @@ export const AuthProvider = ({ children }) => {
     sellerProfile,
     token,
     isAuthenticated,
+    isInitializing,
+    needsOnboarding,
     isSeller,
     isVerifiedSeller,
+    isSupabaseAuthConfigured,
     role: user?.role || 'guest',
     loading,
     authModalState,
     openAuthModal,
     closeAuthModal,
-    login,
-    register,
-    forgotPassword,
+    signInWithGoogle,
+    syncGoogleSessionWithBackend,
+    completeOnboarding,
     logout,
     upgradeToSeller,
     updateSellerProfile,

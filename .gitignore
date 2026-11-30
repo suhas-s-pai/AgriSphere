@@ -9,6 +9,12 @@ client/dist-ssr/
 
 # Environment variables
 .env
+.env.*
+!.env.example
+!server/.env.example
+!client/.env.example
+server/.env
+client/.env
 .env.local
 .env.development.local
 .env.test.local

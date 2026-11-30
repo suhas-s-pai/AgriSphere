@@ -1,6 +1,6 @@
+import './config/env.js';
 import express from 'express';
 import cors from 'cors';
-import dotenv from 'dotenv';
 import healthRoutes from './routes/health.routes.js';
 import diseaseRoutes from './routes/disease.routes.js';
 import authRoutes from './routes/auth.routes.js';
@@ -11,11 +11,12 @@ import orderRoutes from './routes/order.routes.js';
 import paymentRoutes from './routes/payment.routes.js';
 import reviewRoutes from './routes/review.routes.js';
 import shopRoutes from './routes/shop.routes.js';
+import buyerRoutes from './routes/buyer.routes.js';
 import addressRoutes from './routes/address.routes.js';
 import adminRoutes from './routes/admin.routes.js';
+import supportRoutes from './routes/support.routes.js';
+import farmRoutes from './routes/farm.routes.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
-
-dotenv.config();
 
 const app = express();
 
@@ -45,9 +46,12 @@ app.use('/api/v1/marketplace/orders', orderRoutes);
 app.use('/api/v1/marketplace/payments', paymentRoutes);
 app.use('/api/v1/marketplace/reviews', reviewRoutes);
 app.use('/api/v1/marketplace/shops', shopRoutes);
+app.use('/api/v1/marketplace/buyers', buyerRoutes);
 app.use('/api/v1/marketplace/addresses', addressRoutes);
 app.use('/api/v1/marketplace/admin', adminRoutes);
 app.use('/api/v1/diseases', diseaseRoutes);
+app.use('/api/v1/support', supportRoutes);
+app.use('/api/v1/farms', farmRoutes);
 
 // 404 & Error Handling
 app.use(notFoundHandler);
