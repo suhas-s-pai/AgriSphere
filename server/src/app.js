@@ -1,9 +1,31 @@
+
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import healthRoutes from './routes/health.routes.js';
 import diseaseRoutes from './routes/disease.routes.js';
-import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import authRoutes from './routes/auth.routes.js';
+import sellerRoutes from './routes/seller.routes.js';
+import productRoutes from './routes/product.routes.js';
+import cartRoutes from './routes/cart.routes.js';
+import orderRoutes from './routes/order.routes.js';
+import paymentRoutes from './routes/payment.routes.js';
+import reviewRoutes from './routes/review.routes.js';
+import shopRoutes from './routes/shop.routes.js';
+import buyerRoutes from './routes/buyer.routes.js';
+import addressRoutes from './routes/address.routes.js';
+import adminRoutes from './routes/admin.routes.js';
+import supportRoutes from './routes/support.routes.js';
+import farmRoutes from './routes/farm.routes.js';
+
+import {
+  errorHandler,
+  notFoundHandler
+} from './middleware/errorHandler.js';
+
 
 dotenv.config();
 
