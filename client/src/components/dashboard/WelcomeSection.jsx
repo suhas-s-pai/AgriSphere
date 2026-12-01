@@ -1,16 +1,12 @@
 import React from 'react';
-import { MapPin, Navigation, Globe, ArrowRight, Loader2, AlertTriangle } from 'lucide-react';
+import { NavLink } from 'react-router-dom';
+import { MapPin, Sprout, ArrowRight, LogIn } from 'lucide-react';
 import { useLocationContext } from '../../context/LocationContext.jsx';
+import { useAuth } from '../../context/AuthContext.jsx';
 
 const WelcomeSection = () => {
-  const {
-    formattedName,
-    isGps,
-    isManual,
-    isGlobal,
-    permissionStatus,
-    loadingStatus,
-  } = useLocationContext();
+  const { activeField, hasActiveField, formattedName } = useLocationContext();
+  const { isAuthenticated, isFullyVerifiedFarmer } = useAuth();
 
   const handleScrollToFeatures = () => {
     const el = document.getElementById('explore-features');
@@ -42,36 +38,30 @@ const WelcomeSection = () => {
 
       {/* Welcome Content Overlay */}
       <div className="relative z-10 p-6 sm:p-10 lg:p-12 text-left max-w-2xl">
-        <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-200 bg-emerald-950/60 backdrop-blur-sm border border-emerald-500/30 px-2.5 py-1 rounded-md mb-3">
-          {loadingStatus ? (
-            <Loader2 className="w-3.5 h-3.5 text-emerald-400 animate-spin" />
-          ) : permissionStatus === 'denied' ? (
-            <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
-          ) : isGps ? (
-            <Navigation className="w-3.5 h-3.5 text-emerald-400" />
-          ) : isGlobal ? (
-            <Globe className="w-3.5 h-3.5 text-emerald-400" />
-          ) : (
+        {/* Show active field badge ONLY when authenticated, verified, and field registered */}
+        {isFullyVerifiedFarmer && hasActiveField ? (
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-200 bg-emerald-950/60 backdrop-blur-sm border border-emerald-500/30 px-2.5 py-1 rounded-md mb-3">
             <MapPin className="w-3.5 h-3.5 text-emerald-400" />
-          )}
-          <span>
-            {loadingStatus
-              ? 'Detecting Location...'
-              : permissionStatus === 'denied'
-              ? 'Location Permission Denied'
-              : formattedName}
-          </span>
-        </div>
+            <span>Active Field: {activeField?.field_name || formattedName}</span>
+          </div>
+        ) : (
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-200 bg-emerald-950/60 backdrop-blur-sm border border-emerald-500/30 px-2.5 py-1 rounded-md mb-3">
+            <Sprout className="w-3.5 h-3.5 text-emerald-400" />
+            <span>Smart Farming. Better Decisions.</span>
+          </div>
+        )}
 
         <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white tracking-tight">
           Welcome to AgriSphere
         </h1>
 
         <p className="mt-2 text-sm sm:text-base text-slate-100 leading-relaxed max-w-xl">
-          Your farming information, resources and tools in one place.
+          {isFullyVerifiedFarmer && hasActiveField
+            ? `Live agricultural insights, weather advisories, and market intelligence tailored for ${activeField?.field_name}.`
+            : 'Your farming information, resources and tools in one place.'}
         </p>
 
-        <div className="mt-5 sm:mt-6">
+        <div className="mt-5 sm:mt-6 flex flex-wrap items-center gap-3">
           <button
             onClick={handleScrollToFeatures}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#15803D] text-white text-sm font-semibold hover:bg-[#14532D] transition-colors cursor-pointer shadow-md"
@@ -79,6 +69,16 @@ const WelcomeSection = () => {
             Explore Features
             <ArrowRight className="w-4 h-4" />
           </button>
+
+          {!isAuthenticated && (
+            <NavLink
+              to="/login"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-sm font-semibold border border-white/25 backdrop-blur-sm transition-colors"
+            >
+              <LogIn className="w-4 h-4" />
+              Sign In
+            </NavLink>
+          )}
         </div>
       </div>
     </div>

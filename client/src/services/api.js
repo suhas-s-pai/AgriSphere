@@ -32,6 +32,11 @@ apiClient.interceptors.request.use(
       if (token && !config.headers.Authorization) {
         config.headers.Authorization = `Bearer ${token}`;
       }
+
+      const faceSessionToken = sessionStorage.getItem('agrisphere_face_session');
+      if (faceSessionToken && !config.headers['X-Face-Session']) {
+        config.headers['X-Face-Session'] = faceSessionToken;
+      }
     } catch {
       // ignore storage/session errors
     }
@@ -71,6 +76,30 @@ export const authApi = {
   logout: () => apiClient.post('/auth/logout'),
   getMe: () => apiClient.get('/auth/me'),
   upgradeToSeller: (sellerData) => apiClient.post('/auth/upgrade-to-seller', sellerData),
+};
+
+// Farmer Profile & Face Authentication Endpoints
+export const profileApi = {
+  getProfile: () => apiClient.get('/profile'),
+  updateProfile: (data) => apiClient.put('/profile', data),
+};
+
+export const faceApi = {
+  getStatus: () => apiClient.get('/face/status'),
+  requestChallenge: () => apiClient.post('/face/challenge'),
+  enroll: (data) => apiClient.post('/face/enroll', data, { timeout: 20000 }),
+  verify: (data) => apiClient.post('/face/verify', data, { timeout: 20000 }),
+  consumeToken: (verificationToken) => apiClient.post('/face/token/consume', { verificationToken }),
+};
+
+// Multiple Agricultural Fields Endpoints
+export const fieldApi = {
+  listFields: () => apiClient.get('/fields'),
+  createField: (data) => apiClient.post('/fields', data),
+  getField: (id) => apiClient.get(`/fields/${id}`),
+  updateField: (id, data) => apiClient.put(`/fields/${id}`, data),
+  deleteField: (id) => apiClient.delete(`/fields/${id}`),
+  activateField: (id) => apiClient.post(`/fields/${id}/activate`),
 };
 
 // Farmer Help & Support Endpoints

@@ -123,22 +123,14 @@ const Header = ({ onToggleMobileSidebar }) => {
   const navigate = useNavigate();
 
   const {
+    fields,
+    activeField,
+    hasActiveField,
+    selectActiveField,
     formattedName,
-    isGps,
-    isManual,
-    isGlobal,
-    isStale,
-    permissionStatus,
-    loadingStatus,
-    requestCurrentLocation,
-    retryLocation,
-    setManualLocation,
-    setGlobalMode,
-    searchLocations,
-    presetRegions,
   } = useLocationContext();
 
-  const { user, isAuthenticated, logout } = useAuth();
+  const { user, isAuthenticated, isFullyVerifiedFarmer, needsCombinedOnboarding, needsFaceVerification, needsFieldRegistration, logout } = useAuth();
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
 
   const [isLocationDropdownOpen, setIsLocationDropdownOpen] = useState(false);
@@ -359,222 +351,103 @@ const Header = ({ onToggleMobileSidebar }) => {
         </div>
       </div>
 
-      {/* Right: Location, Notifications, Farmer Profile */}
+      {/* Right: Active Field Selector (Verified Farmers Only), Notifications, Farmer Profile */}
       <div className="flex items-center gap-3 shrink-0">
 
-        {/* Location Dropdown */}
-        <div className="relative">
-          <button
-            onClick={() => setIsLocationDropdownOpen((prev) => !prev)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-[#1F2937] hover:bg-slate-50 transition-colors cursor-pointer"
-            title={
-              isGps
-                ? `GPS Location (${isStale ? 'Cached' : 'Live'})`
-                : isManual
-                ? 'Manual Location'
-                : 'Global Mode'
-            }
-          >
-            {loadingStatus ? (
-              <Loader2 className="w-3.5 h-3.5 text-[#15803D] animate-spin shrink-0" />
-            ) : permissionStatus === 'denied' ? (
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-            ) : isGps ? (
-              <Navigation className="w-3.5 h-3.5 text-[#15803D] shrink-0" />
-            ) : isGlobal ? (
-              <Globe className="w-3.5 h-3.5 text-[#15803D] shrink-0" />
-            ) : (
+        {/* Active Field Selector — strictly shown only for verified farmers with registered fields */}
+        {isFullyVerifiedFarmer && hasActiveField && (
+          <div className="relative">
+            <button
+              onClick={() => setIsLocationDropdownOpen((prev) => !prev)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 bg-[#F8FAF6] text-xs font-semibold text-[#14532D] hover:bg-[#DCFCE7]/50 transition-colors cursor-pointer"
+              title="Switch Active Agricultural Field"
+            >
               <MapPin className="w-3.5 h-3.5 text-[#15803D] shrink-0" />
-            )}
+              <span className="truncate max-w-[140px] sm:max-w-[200px]">
+                {activeField?.field_name || formattedName}
+              </span>
+              <ChevronDown className="w-3 h-3 text-[#64748B]" />
+            </button>
 
-            <span className="truncate max-w-[130px] sm:max-w-none">
-              {loadingStatus
-                ? 'Detecting GPS...'
-                : permissionStatus === 'denied'
-                ? 'Location Denied'
-                : formattedName}
-            </span>
+            {isLocationDropdownOpen && (
+              <div className="absolute right-0 mt-2 w-72 bg-white rounded-xl border border-slate-200 shadow-xl p-2 z-50">
+                <p className="px-2.5 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                  Your Registered Fields ({fields.length})
+                </p>
 
-            <ChevronDown className="w-3 h-3 text-[#64748B]" />
-          </button>
-
-          {isLocationDropdownOpen && (
-            <div className="absolute right-0 mt-2 w-72 bg-white rounded-xl border border-slate-200 shadow-xl p-2 z-50">
-
-              {/* Option A: Use Current Location (GPS) */}
-              <button
-                type="button"
-                onClick={() => {
-                  requestCurrentLocation();
-                  setIsLocationDropdownOpen(false);
-                }}
-                disabled={loadingStatus}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs text-left transition-colors font-semibold cursor-pointer ${
-                  isGps && permissionStatus === 'granted'
-                    ? 'bg-[#DCFCE7] text-[#14532D]'
-                    : 'text-slate-800 hover:bg-slate-50'
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  {loadingStatus ? (
-                    <Loader2 className="w-4 h-4 text-[#15803D] animate-spin" />
-                  ) : (
-                    <Navigation className="w-4 h-4 text-[#15803D]" />
-                  )}
-                  <span>Current Location (GPS)</span>
-                </div>
-
-                {isGps && permissionStatus === 'granted' && (
-                  <Check className="w-3.5 h-3.5 text-[#15803D]" />
-                )}
-              </button>
-
-              {/* Permission Denied Notice */}
-              {permissionStatus === 'denied' && (
-                <div className="p-2.5 my-1.5 bg-amber-50 rounded-lg border border-amber-200 text-[11px] text-amber-900 leading-tight">
-                  <p className="font-bold text-amber-800 mb-0.5">
-                    Location Access Denied
-                  </p>
-
-                  <p className="text-amber-700">
-                    Enable location in your browser site settings (lock icon in address bar) and retry.
-                  </p>
-
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      retryLocation();
-                    }}
-                    className="mt-2 w-full py-1.5 rounded-md bg-[#15803D] hover:bg-[#14532D] text-white font-bold text-[10px] text-center cursor-pointer transition-colors"
-                  >
-                    Retry Location
-                  </button>
-                </div>
-              )}
-
-              {/* Option B: Search Any Real City / Village */}
-              <div className="my-1.5 pt-1.5 border-t border-slate-100">
-                <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-
-                  <input
-                    type="text"
-                    value={placeSearchQuery}
-                    onChange={(e) => setPlaceSearchQuery(e.target.value)}
-                    placeholder="Search city, town, or village..."
-                    className="w-full bg-[#F8FAF6] border border-slate-200 focus:border-[#15803D] rounded-md pl-8 pr-7 py-1 text-xs text-slate-800 placeholder-slate-400 outline-none"
-                  />
-
-                  {placeSearchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => setPlaceSearchQuery('')}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  )}
-                </div>
-
-                {/* Search Results Dropdown List */}
-                {isSearchingPlaces && (
-                  <div className="py-2 text-center text-[11px] text-slate-500 flex items-center justify-center gap-1.5">
-                    <Loader2 className="w-3 h-3 animate-spin text-[#15803D]" />
-                    <span>Searching places...</span>
-                  </div>
-                )}
-
-                {searchResults.length > 0 && (
-                  <div className="mt-1 max-h-36 overflow-y-auto space-y-0.5 border border-slate-100 rounded-md p-1 bg-slate-50/50">
-                    {searchResults.map((place) => (
+                <div className="space-y-1 max-h-56 overflow-y-auto my-1">
+                  {fields.map((field) => {
+                    const isSelected = activeField?.id === field.id;
+                    return (
                       <button
-                        key={place.id}
+                        key={field.id}
                         type="button"
-                        onClick={() => handleSelectSearchedPlace(place)}
-                        className="w-full text-left px-2 py-1 rounded text-xs hover:bg-[#DCFCE7] text-slate-800 hover:text-[#14532D] truncate block cursor-pointer transition-colors"
-                        title={place.displayName}
+                        onClick={async () => {
+                          await selectActiveField(field.id);
+                          setIsLocationDropdownOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs text-left transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-[#DCFCE7] text-[#14532D] font-bold'
+                            : 'text-slate-700 hover:bg-slate-50'
+                        }`}
                       >
-                        <span className="font-semibold">
-                          {place.formattedName}
-                        </span>
+                        <div className="min-w-0 pr-2">
+                          <span className="block truncate">{field.field_name}</span>
+                          <span className="block text-[10px] text-slate-500 truncate">
+                            {field.district || field.city || field.address}
+                          </span>
+                        </div>
+                        {isSelected && <Check className="w-3.5 h-3.5 text-[#15803D] shrink-0" />}
                       </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Option C: Quick Preset Regions (Manual) */}
-              <div className="my-1 border-t border-slate-100" />
-
-              <p className="px-2 py-0.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                Preset Regions
-              </p>
-
-              <div className="space-y-0.5 max-h-32 overflow-y-auto">
-                {presetRegions.map((region) => {
-                  const isSelected = isManual && formattedName === region.name;
-
-                  return (
-                    <button
-                      key={region.id}
-                      type="button"
-                      onClick={() => {
-                        setManualLocation(region);
-                        setIsLocationDropdownOpen(false);
-                      }}
-                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs text-left transition-colors cursor-pointer ${
-                        isSelected
-                          ? 'bg-[#DCFCE7] text-[#14532D] font-semibold'
-                          : 'text-slate-700 hover:bg-slate-50'
-                      }`}
-                    >
-                      <span>{region.name}</span>
-                      {isSelected && (
-                        <Check className="w-3.5 h-3.5 text-[#15803D]" />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Option D: Global Mode */}
-              <div className="my-1 border-t border-slate-100" />
-
-              <button
-                type="button"
-                onClick={() => {
-                  setGlobalMode();
-                  setIsLocationDropdownOpen(false);
-                }}
-                className={`w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-xs text-left transition-colors font-medium cursor-pointer ${
-                  isGlobal
-                    ? 'bg-[#DCFCE7] text-[#14532D] font-semibold'
-                    : 'text-slate-800 hover:bg-slate-50'
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <Globe className="w-3.5 h-3.5 text-[#15803D]" />
-                  <span>Global Mode (All Regions)</span>
+                    );
+                  })}
                 </div>
 
-                {isGlobal && (
-                  <Check className="w-3.5 h-3.5 text-[#15803D]" />
-                )}
-              </button>
-            </div>
-          )}
-        </div>
+                <div className="my-1 border-t border-slate-100" />
+                <Link
+                  to="/field-registration"
+                  onClick={() => setIsLocationDropdownOpen(false)}
+                  className="block w-full text-center px-3 py-2 rounded-lg bg-[#F8FAF6] hover:bg-[#DCFCE7] text-[#15803D] text-xs font-bold transition-colors"
+                >
+                  + Add / Manage Fields
+                </Link>
+              </div>
+            )}
+          </div>
+        )}
 
-        {/* Notifications */}
-        <Link
-          to="/notifications"
-          className="relative p-2 rounded-lg text-[#64748B] hover:text-[#15803D] hover:bg-slate-50 transition-colors"
-          title="Notifications"
-        >
-          <Bell className="w-4 h-4" />
-          <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-red-500" />
-        </Link>
+        {/* Notifications (Authenticated & Verified only) */}
+        {isFullyVerifiedFarmer && (
+          <Link
+            to="/notifications"
+            className="relative p-2 rounded-lg text-[#64748B] hover:text-[#15803D] hover:bg-slate-50 transition-colors"
+            title="Notifications"
+          >
+            <Bell className="w-4 h-4" />
+            <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-red-500" />
+          </Link>
+        )}
+
+        {/* Resume Setup Shortcut if Authenticated but Incomplete */}
+        {isAuthenticated && !isFullyVerifiedFarmer && (
+          <Link
+            to={
+              needsCombinedOnboarding
+                ? '/onboarding'
+                : needsFaceVerification
+                ? '/face-verify'
+                : '/field-registration'
+            }
+            className="px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold hover:bg-amber-100 transition-colors"
+          >
+            {needsCombinedOnboarding
+              ? 'Complete Setup'
+              : needsFaceVerification
+              ? 'Verify Face'
+              : 'Add Field'}
+          </Link>
+        )}
 
         {/* Farmer Profile / Google Authentication Controls */}
         {isAuthenticated && user ? (

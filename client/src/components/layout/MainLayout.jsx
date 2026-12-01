@@ -7,7 +7,7 @@ import { useLocationContext } from '../../context/LocationContext.jsx';
 const MainLayout = () => {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
-  const { formattedName, isGlobal } = useLocationContext();
+  const { formattedName, hasActiveField } = useLocationContext();
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-[#F8FAF6] text-[#1F2937] antialiased">
@@ -39,7 +39,7 @@ const MainLayout = () => {
                 <span>Smart Agriculture Platform</span>
               </div>
               <p className="text-[#64748B]">
-                {isGlobal ? 'Regional Agriculture Platform' : formattedName}
+                {hasActiveField ? `Active Field: ${formattedName}` : 'Smart Agriculture Platform'}
               </p>
             </div>
           </footer>

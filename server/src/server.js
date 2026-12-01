@@ -1,6 +1,8 @@
 import app from './app.js';
+import { validateFaceAuthStartupConfig } from './config/faceConfig.js';
 
 const PORT = process.env.PORT || 5000;
+validateFaceAuthStartupConfig();
 
 const server = app.listen(PORT, () => {
   console.log(`==================================================`);

@@ -1,19 +1,13 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { ArrowRight, ArrowUpRight, ArrowDownRight } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, ArrowDownRight, AlertCircle } from 'lucide-react';
 import { useLocationContext } from '../../context/LocationContext.jsx';
-
-const baseMarketCrops = [
-  { crop: 'Tomato', price: '₹25 / kg', change: '+12%', isUp: true },
-  { crop: 'Onion', price: '₹18 / kg', change: '-5%', isUp: false },
-  { crop: 'Maize', price: '₹22 / kg', change: '+8%', isUp: true },
-  { crop: 'Rice (Paddy)', price: '₹28 / kg', change: '+3%', isUp: true },
-  { crop: 'Cotton', price: '₹72 / kg', change: '+1.5%', isUp: true },
-];
+import { getCommodityPrices } from '../../services/marketService.js';
 
 const MarketPricesPanel = () => {
-  const { city, district, isGlobal } = useLocationContext();
-  const locationLabel = isGlobal ? 'Regional Mandi' : `${city || district || 'Regional'} APMC`;
+  const { activeField, city, district, state } = useLocationContext();
+  const prices = getCommodityPrices({ state, district }).slice(0, 5);
+  const regionLabel = district || city || state || activeField?.field_name || 'Active Field';
 
   return (
     <div className="bg-white rounded-xl border border-slate-200 p-6">
@@ -22,7 +16,7 @@ const MarketPricesPanel = () => {
         <div>
           <h2 className="text-xl font-bold text-[#14532D]">Market Prices</h2>
           <p className="text-xs text-[#64748B] mt-0.5">
-            {isGlobal ? 'Regional APMC Benchmark Rates' : `${locationLabel} Market Rates`}
+            Relevant APMC market rates for {regionLabel}
           </p>
         </div>
         <NavLink
@@ -34,42 +28,51 @@ const MarketPricesPanel = () => {
         </NavLink>
       </div>
 
-      {/* Clean Table */}
-      <div className="mt-4 overflow-x-auto">
-        <table className="w-full text-left border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-slate-200 text-xs font-semibold text-[#64748B] uppercase">
-              <th className="py-3 px-4">Crop Name</th>
-              <th className="py-3 px-4">Market Name</th>
-              <th className="py-3 px-4">Market Price</th>
-              <th className="py-3 px-4 text-right">Price Change</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {baseMarketCrops.map((item) => (
-              <tr key={item.crop} className="hover:bg-[#F8FAF6] transition-colors">
-                <td className="py-3.5 px-4 font-semibold text-[#1F2937]">{item.crop}</td>
-                <td className="py-3.5 px-4 text-[#64748B] text-xs">{locationLabel}</td>
-                <td className="py-3.5 px-4 font-bold text-[#1F2937]">{item.price}</td>
-                <td className="py-3.5 px-4 text-right">
-                  <span
-                    className={`inline-flex items-center text-xs font-semibold ${
-                      item.isUp ? 'text-[#15803D]' : 'text-rose-600'
-                    }`}
-                  >
-                    {item.isUp ? (
-                      <ArrowUpRight className="w-3.5 h-3.5 mr-0.5" />
-                    ) : (
-                      <ArrowDownRight className="w-3.5 h-3.5 mr-0.5" />
-                    )}
-                    {item.change}
-                  </span>
-                </td>
+      {prices.length === 0 ? (
+        <div className="mt-4 p-6 rounded-xl bg-[#F8FAF6] border border-slate-200 flex items-center gap-3 text-xs text-slate-600">
+          <AlertCircle className="w-5 h-5 text-amber-500 shrink-0" />
+          <span>No recent market data available for this location.</span>
+        </div>
+      ) : (
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 text-xs font-semibold text-[#64748B] uppercase">
+                <th className="py-3 px-4">Crop Name</th>
+                <th className="py-3 px-4">Market Name</th>
+                <th className="py-3 px-4">Market Price</th>
+                <th className="py-3 px-4 text-right">Price Change</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {prices.map((item) => {
+                const isUp = item.trend !== 'down';
+                return (
+                  <tr key={item.id} className="hover:bg-[#F8FAF6] transition-colors">
+                    <td className="py-3.5 px-4 font-semibold text-[#1F2937]">{item.crop}</td>
+                    <td className="py-3.5 px-4 text-[#64748B] text-xs">{item.marketName}</td>
+                    <td className="py-3.5 px-4 font-bold text-[#1F2937]">{item.perKg}</td>
+                    <td className="py-3.5 px-4 text-right">
+                      <span
+                        className={`inline-flex items-center text-xs font-semibold ${
+                          isUp ? 'text-[#15803D]' : 'text-rose-600'
+                        }`}
+                      >
+                        {isUp ? (
+                          <ArrowUpRight className="w-3.5 h-3.5 mr-0.5" />
+                        ) : (
+                          <ArrowDownRight className="w-3.5 h-3.5 mr-0.5" />
+                        )}
+                        {item.change}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 };

@@ -20,6 +20,9 @@ import addressRoutes from './routes/address.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 import supportRoutes from './routes/support.routes.js';
 import farmRoutes from './routes/farm.routes.js';
+import faceRoutes from './routes/face.routes.js';
+import fieldRoutes from './routes/field.routes.js';
+import profileRoutes from './routes/profile.routes.js';
 
 import {
   errorHandler,
@@ -70,6 +73,9 @@ app.use('/api/v1/marketplace/admin', adminRoutes);
 app.use('/api/v1/diseases', diseaseRoutes);
 app.use('/api/v1/support', supportRoutes);
 app.use('/api/v1/farms', farmRoutes);
+app.use('/api/v1/face', faceRoutes);
+app.use('/api/v1/fields', fieldRoutes);
+app.use('/api/v1/profile', profileRoutes);
 
 // Serve React frontend
 const clientDistPath = path.resolve(

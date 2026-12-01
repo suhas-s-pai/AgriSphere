@@ -8,6 +8,9 @@ import {
   authenticateToken,
   authenticateSupabaseGoogleToken,
 } from '../middleware/auth.js';
+import { checkFaceSessionStatus } from '../middleware/faceSession.js';
+import { getEnrollmentByFarmerId } from '../services/faceAuthRepository.js';
+import { listFieldsForFarmer } from '../services/fieldRepository.js';
 import { getEmailConfig, sendPasswordResetEmail } from '../services/emailService.js';
 
 const router = Router();
@@ -53,16 +56,29 @@ const onboardingSchema = z.object({
  * matches existing accounts by normalized verified email (or creates a new profile once),
  * and returns the AgriSphere user, sellerProfile, and onboarding status.
  */
-router.post('/google/session', authenticateSupabaseGoogleToken, (req, res) => {
+router.post('/google/session', authenticateSupabaseGoogleToken, async (req, res) => {
+  const enrollment = await getEnrollmentByFarmerId(req.user.id);
+  const fields = await listFieldsForFarmer(req.user.id);
+  const faceEnrolled = Boolean(enrollment);
+  const profileCompleted = Boolean(req.user.profile_completed || (req.user.onboarding_completed && faceEnrolled));
+  const faceVerifiedForSession = checkFaceSessionStatus(req);
+  const needsCombinedOnboarding = Boolean(req.authNeedsOnboarding || !faceEnrolled || !profileCompleted);
+
   return res.status(200).json({
     status: 'success',
     message: req.authNeedsOnboarding
-      ? 'Google sign-in verified. Please choose your account type to finish setup.'
+      ? 'Google sign-in verified. Please complete your farmer profile and face enrollment.'
       : 'Google sign-in verified successfully.',
     data: {
       user: sanitizeUser(req.user),
       sellerProfile: req.sellerProfile || null,
       needsOnboarding: Boolean(req.authNeedsOnboarding),
+      needsCombinedOnboarding,
+      needsFaceEnrollment: !faceEnrolled,
+      profileCompleted,
+      faceEnrolled,
+      fieldCount: fields.length,
+      faceVerifiedForSession,
     },
   });
 });
@@ -116,13 +132,26 @@ router.post('/logout', (_req, res) => {
  * GET /api/v1/auth/me
  * Retrieve the current authenticated user & seller profile
  */
-router.get('/me', authenticateToken, (req, res) => {
+router.get('/me', authenticateToken, async (req, res) => {
+  const enrollment = await getEnrollmentByFarmerId(req.user.id);
+  const fields = await listFieldsForFarmer(req.user.id);
+  const faceEnrolled = Boolean(enrollment);
+  const profileCompleted = Boolean(req.user.profile_completed || (req.user.onboarding_completed && faceEnrolled));
+  const faceVerifiedForSession = checkFaceSessionStatus(req);
+  const needsCombinedOnboarding = Boolean(req.authNeedsOnboarding || !faceEnrolled || !profileCompleted);
+
   return res.status(200).json({
     status: 'success',
     data: {
       user: sanitizeUser(req.user),
       sellerProfile: req.sellerProfile || null,
       needsOnboarding: Boolean(req.authNeedsOnboarding),
+      needsCombinedOnboarding,
+      needsFaceEnrollment: !faceEnrolled,
+      profileCompleted,
+      faceEnrolled,
+      fieldCount: fields.length,
+      faceVerifiedForSession,
     },
   });
 });

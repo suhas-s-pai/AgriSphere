@@ -44,7 +44,9 @@ const LoginPage = () => {
   const {
     signInWithGoogle,
     isAuthenticated,
-    needsOnboarding,
+    needsCombinedOnboarding,
+    needsFaceVerification,
+    needsFieldRegistration,
     user,
     loading,
     isSupabaseAuthConfigured,
@@ -57,13 +59,25 @@ const LoginPage = () => {
 
   useEffect(() => {
     if (isAuthenticated && user) {
-      if (needsOnboarding) {
+      if (needsCombinedOnboarding) {
         navigate('/onboarding', { replace: true });
+      } else if (needsFaceVerification) {
+        navigate('/face-verify', { replace: true });
+      } else if (needsFieldRegistration) {
+        navigate('/field-registration', { replace: true });
       } else {
         navigate(fromPath, { replace: true });
       }
     }
-  }, [isAuthenticated, user, needsOnboarding, navigate, fromPath]);
+  }, [
+    isAuthenticated,
+    user,
+    needsCombinedOnboarding,
+    needsFaceVerification,
+    needsFieldRegistration,
+    navigate,
+    fromPath,
+  ]);
 
   const handleGoogleContinue = async () => {
     setErrorMessage('');

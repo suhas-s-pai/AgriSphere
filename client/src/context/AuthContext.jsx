@@ -7,6 +7,7 @@ const AuthContext = createContext(null);
 const TOKEN_KEY = 'agrisphere_auth_token';
 const USER_KEY = 'agrisphere_auth_user';
 const SELLER_KEY = 'agrisphere_auth_seller';
+const FACE_SESSION_KEY = 'agrisphere_face_session';
 const POST_AUTH_REDIRECT_KEY = 'agrisphere_post_auth_redirect';
 const PREFERRED_ROLE_KEY = 'agrisphere_preferred_role';
 
@@ -38,6 +39,10 @@ export const AuthProvider = ({ children }) => {
   });
 
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
+  const [profileCompleted, setProfileCompleted] = useState(false);
+  const [faceEnrolled, setFaceEnrolled] = useState(false);
+  const [fieldCount, setFieldCount] = useState(0);
+  const [faceVerifiedForSession, setFaceVerifiedForSession] = useState(false);
   const [isInitializing, setIsInitializing] = useState(true);
   const [loading, setLoading] = useState(false);
   const [authModalState, setAuthModalState] = useState({
@@ -46,11 +51,21 @@ export const AuthProvider = ({ children }) => {
   });
   const inFlightSyncRef = useRef({ token: null, promise: null });
 
-  const persistSessionData = useCallback((accessToken, nextUser, nextSeller, onboardingFlag = false) => {
+  const persistSessionData = useCallback((accessToken, nextUser, nextSeller, meta = {}) => {
+    const onboardingFlag = typeof meta === 'boolean' ? meta : Boolean(meta?.needsOnboarding);
     setToken(accessToken || null);
     setUser(nextUser || null);
     setSellerProfile(nextSeller || null);
-    setNeedsOnboarding(Boolean(onboardingFlag));
+    setNeedsOnboarding(onboardingFlag);
+
+    if (typeof meta === 'object' && meta !== null) {
+      if (meta.profileCompleted !== undefined) setProfileCompleted(Boolean(meta.profileCompleted));
+      if (meta.faceEnrolled !== undefined) setFaceEnrolled(Boolean(meta.faceEnrolled));
+      if (meta.fieldCount !== undefined) setFieldCount(Number(meta.fieldCount || 0));
+      if (meta.faceVerifiedForSession !== undefined) {
+        setFaceVerifiedForSession(Boolean(meta.faceVerifiedForSession));
+      }
+    }
 
     try {
       if (accessToken) localStorage.setItem(TOKEN_KEY, accessToken);
@@ -67,7 +82,22 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const clearLocalSession = useCallback(() => {
-    persistSessionData(null, null, null, false);
+    setProfileCompleted(false);
+    setFaceEnrolled(false);
+    setFieldCount(0);
+    setFaceVerifiedForSession(false);
+    try {
+      sessionStorage.removeItem(FACE_SESSION_KEY);
+    } catch {
+      // ignore
+    }
+    persistSessionData(null, null, null, {
+      needsOnboarding: false,
+      profileCompleted: false,
+      faceEnrolled: false,
+      fieldCount: 0,
+      faceVerifiedForSession: false,
+    });
   }, [persistSessionData]);
 
   const syncGoogleSessionWithBackend = useCallback(
@@ -96,7 +126,13 @@ export const AuthProvider = ({ children }) => {
             accessToken,
             payload.user,
             payload.sellerProfile || null,
-            Boolean(payload.needsOnboarding)
+            {
+              needsOnboarding: Boolean(payload.needsOnboarding),
+              profileCompleted: Boolean(payload.profileCompleted),
+              faceEnrolled: Boolean(payload.faceEnrolled),
+              fieldCount: Number(payload.fieldCount || 0),
+              faceVerifiedForSession: Boolean(payload.faceVerifiedForSession),
+            }
           );
 
           return {
@@ -104,6 +140,11 @@ export const AuthProvider = ({ children }) => {
             user: payload.user,
             sellerProfile: payload.sellerProfile || null,
             needsOnboarding: Boolean(payload.needsOnboarding),
+            needsCombinedOnboarding: Boolean(payload.needsCombinedOnboarding),
+            profileCompleted: Boolean(payload.profileCompleted),
+            faceEnrolled: Boolean(payload.faceEnrolled),
+            fieldCount: Number(payload.fieldCount || 0),
+            faceVerifiedForSession: Boolean(payload.faceVerifiedForSession),
           };
         } catch (error) {
           const msg =
@@ -154,7 +195,13 @@ export const AuthProvider = ({ children }) => {
                 savedToken,
                 payload.user,
                 payload.sellerProfile || null,
-                Boolean(payload.needsOnboarding)
+                {
+                  needsOnboarding: Boolean(payload.needsOnboarding),
+                  profileCompleted: Boolean(payload.profileCompleted),
+                  faceEnrolled: Boolean(payload.faceEnrolled),
+                  fieldCount: Number(payload.fieldCount || 0),
+                  faceVerifiedForSession: Boolean(payload.faceVerifiedForSession),
+                }
               );
             }
           } catch {
@@ -336,6 +383,51 @@ export const AuthProvider = ({ children }) => {
     setAuthModalState((prev) => ({ ...prev, isOpen: false }));
   }, []);
 
+  const setFaceSessionToken = useCallback((sessionToken, updatedUser = null) => {
+    try {
+      if (sessionToken) {
+        sessionStorage.setItem(FACE_SESSION_KEY, sessionToken);
+      } else {
+        sessionStorage.removeItem(FACE_SESSION_KEY);
+      }
+    } catch {
+      // ignore
+    }
+    setFaceVerifiedForSession(Boolean(sessionToken));
+    if (sessionToken) {
+      setFaceEnrolled(true);
+      setProfileCompleted(true);
+      setNeedsOnboarding(false);
+    }
+    if (updatedUser) {
+      setUser(updatedUser);
+      try {
+        localStorage.setItem(USER_KEY, JSON.stringify(updatedUser));
+      } catch {
+        // ignore
+      }
+    }
+  }, []);
+
+  const refreshAuthState = useCallback(async () => {
+    try {
+      const res = await authApi.getMe();
+      const payload = res?.data?.data;
+      if (payload?.user) {
+        persistSessionData(token, payload.user, payload.sellerProfile || null, {
+          needsOnboarding: Boolean(payload.needsOnboarding),
+          profileCompleted: Boolean(payload.profileCompleted),
+          faceEnrolled: Boolean(payload.faceEnrolled),
+          fieldCount: Number(payload.fieldCount || 0),
+          faceVerifiedForSession: Boolean(payload.faceVerifiedForSession),
+        });
+      }
+      return payload || null;
+    } catch {
+      return null;
+    }
+  }, [persistSessionData, token]);
+
   const isSeller = Boolean(user && ['farmer', 'shop', 'fpo', 'supplier'].includes(user.role));
   const isVerifiedSeller = Boolean(
     sellerProfile &&
@@ -343,6 +435,16 @@ export const AuthProvider = ({ children }) => {
       sellerProfile.is_verified_badge
   );
   const isAuthenticated = Boolean(token && user);
+  const needsCombinedOnboarding = Boolean(isAuthenticated && (!profileCompleted || !faceEnrolled));
+  const needsFaceVerification = Boolean(
+    isAuthenticated && profileCompleted && faceEnrolled && !faceVerifiedForSession
+  );
+  const needsFieldRegistration = Boolean(
+    isAuthenticated && profileCompleted && faceEnrolled && faceVerifiedForSession && fieldCount === 0
+  );
+  const isFullyVerifiedFarmer = Boolean(
+    isAuthenticated && profileCompleted && faceEnrolled && faceVerifiedForSession && fieldCount > 0
+  );
 
   const value = {
     user,
@@ -351,6 +453,15 @@ export const AuthProvider = ({ children }) => {
     isAuthenticated,
     isInitializing,
     needsOnboarding,
+    profileCompleted,
+    faceEnrolled,
+    fieldCount,
+    setFieldCount,
+    faceVerifiedForSession,
+    needsCombinedOnboarding,
+    needsFaceVerification,
+    needsFieldRegistration,
+    isFullyVerifiedFarmer,
     isSeller,
     isVerifiedSeller,
     isSupabaseAuthConfigured,
@@ -362,6 +473,8 @@ export const AuthProvider = ({ children }) => {
     signInWithGoogle,
     syncGoogleSessionWithBackend,
     completeOnboarding,
+    setFaceSessionToken,
+    refreshAuthState,
     logout,
     upgradeToSeller,
     updateSellerProfile,

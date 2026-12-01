@@ -66,8 +66,18 @@ const AuthCallbackPage = () => {
 
         if (cancelled) return;
 
-        if (result.needsOnboarding) {
+        if (result.needsCombinedOnboarding || result.needsOnboarding) {
           navigate('/onboarding', { replace: true });
+          return;
+        }
+
+        if (!result.faceVerifiedForSession) {
+          navigate('/face-verify', { replace: true });
+          return;
+        }
+
+        if (Number(result.fieldCount || 0) === 0) {
+          navigate('/field-registration', { replace: true });
           return;
         }
 
