@@ -72,23 +72,57 @@ async function syncSupabaseProfileRow(resolved) {
   if (!uuidRegex.test(String(user.id || ''))) return;
 
   try {
-    await supabase.from('profiles').upsert(
-      {
-        id: user.id,
-        full_name: user.full_name,
-        email: user.email,
-        avatar_url: user.avatar_url || null,
-        auth_provider: 'google',
-        onboarding_completed: Boolean(user.onboarding_completed),
-        role: user.role,
-        district: user.district || 'Belagavi',
-        state: user.state || 'Karnataka',
-        pincode: user.pincode || null,
-        last_login_at: user.last_login_at || new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'id' }
-    );
+    const now = new Date().toISOString();
+    const { data: existingProfile, error: fetchErr } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    if (fetchErr) throw fetchErr;
+
+    if (existingProfile) {
+      // Preserve existing database profile data (never overwrite farmer's saved name or completion flags)
+      if (existingProfile.full_name) user.full_name = existingProfile.full_name;
+      if (existingProfile.role) user.role = existingProfile.role;
+      user.profile_completed = Boolean(existingProfile.profile_completed);
+      user.face_enrolled = Boolean(existingProfile.face_enrolled);
+      user.onboarding_completed = Boolean(existingProfile.onboarding_completed);
+      if (existingProfile.district !== undefined) user.district = existingProfile.district;
+      if (existingProfile.state !== undefined) user.state = existingProfile.state;
+      if (existingProfile.pincode !== undefined) user.pincode = existingProfile.pincode;
+      resolved.needsOnboarding = !user.onboarding_completed;
+      marketplaceStore.persist();
+
+      await supabase
+        .from('profiles')
+        .update({
+          avatar_url: user.avatar_url || existingProfile.avatar_url || null,
+          last_login_at: now,
+          updated_at: now,
+        })
+        .eq('id', user.id);
+      return;
+    }
+
+    // Create profile only when one does not exist, keyed by stable authenticated user ID
+    await supabase.from('profiles').insert({
+      id: user.id,
+      full_name: user.full_name,
+      email: user.email,
+      avatar_url: user.avatar_url || null,
+      auth_provider: 'google',
+      profile_completed: Boolean(user.profile_completed),
+      face_enrolled: Boolean(user.face_enrolled),
+      onboarding_completed: Boolean(user.onboarding_completed),
+      role: user.role || 'farmer',
+      district: user.district || null,
+      state: user.state || null,
+      pincode: user.pincode || null,
+      last_login_at: now,
+      created_at: now,
+      updated_at: now,
+    });
   } catch (err) {
     console.warn('[SUPABASE PROFILE SYNC SKIPPED]', err?.message || err);
   }
