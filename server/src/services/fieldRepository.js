@@ -95,12 +95,11 @@ export async function getFieldByIdForFarmer(fieldId, farmerId) {
 
 export async function createFieldForFarmer(farmerId, payload) {
   const now = new Date().toISOString();
-  const existingFields = await listFieldsForFarmer(farmerId);
-  const shouldBeActive = existingFields.length === 0 || Boolean(payload.isActive);
+  const shouldBeActive = Boolean(payload.isActive);
 
   if (canUseSupabaseForUser(farmerId)) {
     const sbCreated = await trySupabase(async () => {
-      if (shouldBeActive && existingFields.length > 0) {
+      if (shouldBeActive) {
         await supabase
           .from('farmer_fields')
           .update({ is_active: false, updated_at: now })
@@ -273,8 +272,6 @@ export async function deleteFieldForFarmer(fieldId, farmerId) {
     throw err;
   }
 
-  const now = new Date().toISOString();
-
   if (canUseSupabaseForUser(farmerId)) {
     const sbDeleted = await trySupabase(async () => {
       const { error } = await supabase
@@ -283,30 +280,15 @@ export async function deleteFieldForFarmer(fieldId, farmerId) {
         .eq('id', fieldId)
         .eq('farmer_id', farmerId);
       if (error) throw error;
-
-      const remaining = await listFieldsForFarmer(farmerId);
-      if (existing.is_active && remaining.length > 0) {
-        await activateFieldForFarmer(remaining[0].id, farmerId);
-      }
       return true;
     });
-    if (sbDeleted) return { deletedId: fieldId };
+    if (sbDeleted) return { deletedId: fieldId, wasActive: existing.is_active };
   }
 
   ensureStoreFields();
   marketplaceStore.data.farmer_fields = marketplaceStore.data.farmer_fields.filter(
     (f) => !(f.id === fieldId && f.farmer_id === farmerId)
   );
-
-  if (existing.is_active) {
-    const nextField = marketplaceStore.data.farmer_fields.find(
-      (f) => f.farmer_id === farmerId
-    );
-    if (nextField) {
-      nextField.is_active = true;
-      nextField.updated_at = now;
-    }
-  }
   marketplaceStore.persist();
-  return { deletedId: fieldId };
+  return { deletedId: fieldId, wasActive: existing.is_active };
 }

@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
-import { authApi, sellerApi } from '../services/api.js';
+import { authApi, profileApi, sellerApi } from '../services/api.js';
 import { supabase, isSupabaseAuthConfigured } from '../lib/supabase.js';
 
 const AuthContext = createContext(null);
@@ -88,6 +88,9 @@ export const AuthProvider = ({ children }) => {
     setFaceVerifiedForSession(false);
     try {
       sessionStorage.removeItem(FACE_SESSION_KEY);
+      sessionStorage.removeItem('agrisphere_selected_field_id');
+      localStorage.removeItem('agrisphere_registered_farm_v1');
+      localStorage.removeItem('agrisphere_soil_test_v1');
     } catch {
       // ignore
     }
@@ -329,6 +332,29 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const deleteAccount = async (confirmationText) => {
+    setLoading(true);
+    try {
+      const res = await profileApi.deleteAccount(confirmationText);
+      if (supabase) {
+        await supabase.auth.signOut().catch(() => {});
+      }
+      clearLocalSession();
+      return {
+        success: true,
+        message: res?.data?.message || 'Account deleted successfully.',
+      };
+    } catch (error) {
+      return {
+        success: false,
+        code: error?.response?.data?.code || 'DELETE_ACCOUNT_FAILED',
+        message: error?.response?.data?.message || 'Unable to delete account.',
+      };
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const upgradeToSeller = async (sellerData) => {
     setLoading(true);
     try {
@@ -476,6 +502,7 @@ export const AuthProvider = ({ children }) => {
     setFaceSessionToken,
     refreshAuthState,
     logout,
+    deleteAccount,
     upgradeToSeller,
     updateSellerProfile,
     submitDocument,

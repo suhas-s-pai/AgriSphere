@@ -99,7 +99,7 @@ const DashboardPage = () => {
     needsFaceVerification,
     needsFieldRegistration,
   } = useAuth();
-  const { hasActiveField } = useLocationContext();
+  const { hasActiveField, fields } = useLocationContext();
 
   const showPersonalizedDashboard = Boolean(isFullyVerifiedFarmer && hasActiveField);
 
@@ -115,6 +115,9 @@ const DashboardPage = () => {
     } else if (needsFieldRegistration) {
       nextRoute = '/field-registration';
       nextLabel = 'Register Agricultural Field';
+    } else if (fields.length > 0 && !hasActiveField) {
+      nextRoute = '/select-field';
+      nextLabel = 'Select Your Field';
     }
   }
 

@@ -29,6 +29,7 @@ import AuthCallbackPage from './pages/auth/AuthCallbackPage.jsx';
 import OnboardingPage from './pages/auth/OnboardingPage.jsx';
 import FaceVerifyPage from './pages/auth/FaceVerifyPage.jsx';
 import FieldRegistrationPage from './pages/fields/FieldRegistrationPage.jsx';
+import SelectFieldPage from './pages/fields/SelectFieldPage.jsx';
 
 function App() {
   return (
@@ -89,10 +90,20 @@ function App() {
                   }
                 />
                 <Route
+                  path="/select-field"
+                  element={
+                    <ErrorBoundary title="Field Selection Error">
+                      <ProtectedRoute allowWithoutSelectedField>
+                        <SelectFieldPage />
+                      </ProtectedRoute>
+                    </ErrorBoundary>
+                  }
+                />
+                <Route
                   path="/field-registration"
                   element={
                     <ErrorBoundary title="Field Registration Error">
-                      <ProtectedRoute allowWithoutFields>
+                      <ProtectedRoute allowWithoutFields allowWithoutSelectedField>
                         <FieldRegistrationPage />
                       </ProtectedRoute>
                     </ErrorBoundary>

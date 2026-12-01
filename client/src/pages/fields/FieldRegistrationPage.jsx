@@ -54,6 +54,8 @@ const FieldRegistrationPage = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const [fieldToDelete, setFieldToDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     const prefill = routeLocation.state?.prefillPlace;
@@ -65,6 +67,11 @@ const FieldRegistrationPage = () => {
       setStateName(prefill.state || '');
       setPincode(prefill.pincode || '');
       setSearchQuery(prefill.formattedName || prefill.displayName || '');
+    }
+
+    const editField = routeLocation.state?.editField;
+    if (editField) {
+      handleEditField(editField);
     }
   }, [routeLocation.state]);
 
@@ -193,20 +200,18 @@ const FieldRegistrationPage = () => {
         pincode: pincode.trim() || null,
         cropName: cropName.trim() || null,
         areaAcres: areaAcres ? Number(areaAcres) : null,
-        isActive: true,
+        isActive: false,
       };
 
       if (editingFieldId) {
         await updateField(editingFieldId, payload);
         setSuccessMsg('Field updated successfully!');
+        resetForm();
       } else {
         await addField(payload);
-        setSuccessMsg('Agricultural field saved and set as active!');
-      }
-
-      resetForm();
-      if (fields.length === 0 && !editingFieldId) {
-        setTimeout(() => navigate('/dashboard', { replace: true }), 700);
+        setSuccessMsg('Agricultural field saved! Returning to field selection...');
+        resetForm();
+        setTimeout(() => navigate('/select-field', { replace: true }), 500);
       }
     } catch (err) {
       setError(err?.response?.data?.message || 'Failed to save agricultural field.');
@@ -230,14 +235,23 @@ const FieldRegistrationPage = () => {
     setSuccessMsg('');
   };
 
-  const handleDeleteField = async (id, name) => {
-    if (!window.confirm(`Delete "${name}" from your registered agricultural fields?`)) return;
+  const handleConfirmDeleteField = async () => {
+    if (!fieldToDelete) return;
+    setDeleting(true);
     setError('');
     try {
-      await deleteField(id);
-      if (editingFieldId === id) resetForm();
+      const res = await deleteField(fieldToDelete.id);
+      if (editingFieldId === fieldToDelete.id) resetForm();
+      setFieldToDelete(null);
+
+      const remaining = res?.fields || [];
+      if (remaining.length > 0 && res?.deletedWasActive) {
+        navigate('/select-field', { replace: true });
+      }
     } catch (err) {
       setError(err?.response?.data?.message || 'Unable to delete field.');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -552,7 +566,7 @@ const FieldRegistrationPage = () => {
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDeleteField(f.id, f.field_name)}
+                          onClick={() => setFieldToDelete(f)}
                           className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-rose-600 cursor-pointer"
                           title="Delete field"
                         >
@@ -567,6 +581,63 @@ const FieldRegistrationPage = () => {
           </div>
         </div>
       </div>
+
+      {/* Delete Field Confirmation Modal */}
+      {fieldToDelete && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          onClick={() => !deleting && setFieldToDelete(null)}
+        >
+          <div
+            className="w-full max-w-md bg-white rounded-2xl border border-slate-200 p-6 shadow-xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between">
+              <div className="flex items-center gap-2.5 text-rose-600">
+                <Trash2 className="w-5 h-5" />
+                <h3 className="text-base font-bold text-slate-900">Delete Agricultural Field</h3>
+              </div>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setFieldToDelete(null)}
+                className="p-1 text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 space-y-1">
+              <p className="font-bold">{fieldToDelete.field_name}</p>
+              <p className="text-rose-800">{fieldToDelete.address}</p>
+            </div>
+
+            <p className="text-xs text-[#64748B] leading-relaxed">
+              Are you sure you want to permanently delete this field? Only this field will be removed; your AgriSphere account and other fields will remain safe.
+            </p>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setFieldToDelete(null)}
+                className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={handleConfirmDeleteField}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+              >
+                {deleting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>Confirm Delete Field</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -40,7 +40,7 @@ const updateFieldSchema = createFieldSchema.partial();
 router.get('/', async (req, res) => {
   try {
     const fields = await listFieldsForFarmer(req.user.id);
-    const activeField = fields.find((f) => f.is_active) || fields[0] || null;
+    const activeField = fields.find((f) => f.is_active) || null;
     return res.status(200).json({
       status: 'success',
       data: {
@@ -156,14 +156,16 @@ router.put('/:id', async (req, res) => {
  */
 router.delete('/:id', async (req, res) => {
   try {
-    await deleteFieldForFarmer(req.params.id, req.user.id);
+    const delResult = await deleteFieldForFarmer(req.params.id, req.user.id);
     const fields = await listFieldsForFarmer(req.user.id);
-    const activeField = fields.find((f) => f.is_active) || fields[0] || null;
+    const activeField = fields.find((f) => f.is_active) || null;
 
     return res.status(200).json({
       status: 'success',
       message: 'Field deleted successfully.',
       data: {
+        deletedId: delResult.deletedId,
+        wasActive: delResult.wasActive,
         fields,
         activeField,
       },

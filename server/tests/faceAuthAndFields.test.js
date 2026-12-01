@@ -348,6 +348,7 @@ describe('AgriSphere Face Authentication, Combined Onboarding & Multiple Fields 
         state: 'Karnataka',
         cropName: 'Arecanut',
         areaAcres: 3.2,
+        isActive: true,
       }),
     });
     const f1Body = await f1Res.json();
@@ -430,5 +431,78 @@ describe('AgriSphere Face Authentication, Combined Onboarding & Multiple Fields 
       },
     });
     assert.equal(crossDelete.status, 403);
+
+    // Deleting active field (field2Id) clears activeField (does not auto-select field1Id)
+    const delField2Res = await fetch(`${baseUrl}/fields/${field2Id}`, {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${farmerAToken}`,
+        'X-Face-Session': faceSessionA,
+      },
+    });
+    const delField2Body = await delField2Res.json();
+    assert.equal(delField2Res.status, 200);
+    assert.equal(delField2Body.data.wasActive, true);
+    assert.equal(delField2Body.data.activeField, null);
+    assert.equal(delField2Body.data.fields.length, 1);
+    assert.equal(delField2Body.data.fields[0].id, field1Id);
+
+    // Deleting the last remaining field leaves 0 fields
+    const delField1Res = await fetch(`${baseUrl}/fields/${field1Id}`, {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${farmerAToken}`,
+        'X-Face-Session': faceSessionA,
+      },
+    });
+    const delField1Body = await delField1Res.json();
+    assert.equal(delField1Res.status, 200);
+    assert.equal(delField1Body.data.fields.length, 0);
+
+    // Delete Account requires face verification (403 without X-Face-Session)
+    const unverifiedDelAcct = await fetch(`${baseUrl}/profile/account`, {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${farmerAToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ confirmationText: 'DELETE' }),
+    });
+    assert.equal(unverifiedDelAcct.status, 403);
+
+    // Delete Account requires confirmationText: 'DELETE'
+    const badConfirmDelAcct = await fetch(`${baseUrl}/profile/account`, {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${farmerAToken}`,
+        'X-Face-Session': faceSessionA,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ confirmationText: 'wrong' }),
+    });
+    assert.equal(badConfirmDelAcct.status, 400);
+
+    // Delete Account succeeds with X-Face-Session + confirmationText: 'DELETE'
+    const delAcctRes = await fetch(`${baseUrl}/profile/account`, {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${farmerAToken}`,
+        'X-Face-Session': faceSessionA,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ confirmationText: 'DELETE' }),
+    });
+    const delAcctBody = await delAcctRes.json();
+    assert.equal(delAcctRes.status, 200);
+    assert.equal(delAcctBody.data.deleted, true);
+
+    // Verify Farmer A's face enrollment, profile completion, and fields were removed
+    const afterDelMe = await fetch(`${baseUrl}/auth/me`, {
+      headers: { Authorization: `Bearer ${farmerAToken}` },
+    });
+    const afterDelMeBody = await afterDelMe.json();
+    assert.equal(afterDelMe.status, 200);
+    assert.equal(afterDelMeBody.data.faceEnrolled, false);
+    assert.equal(afterDelMeBody.data.fieldCount, 0);
   });
 });

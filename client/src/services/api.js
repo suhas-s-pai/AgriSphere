@@ -82,6 +82,8 @@ export const authApi = {
 export const profileApi = {
   getProfile: () => apiClient.get('/profile'),
   updateProfile: (data) => apiClient.put('/profile', data),
+  deleteAccount: (confirmationText) =>
+    apiClient.delete('/profile/account', { data: { confirmationText } }),
 };
 
 export const faceApi = {

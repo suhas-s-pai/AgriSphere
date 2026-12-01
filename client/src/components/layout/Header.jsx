@@ -16,9 +16,13 @@ import {
   LogIn,
   LogOut,
   User,
+  Trash2,
+  ShieldCheck,
+  AlertCircle,
 } from 'lucide-react';
 import { useLocationContext } from '../../context/LocationContext.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { profileApi } from '../../services/api.js';
 
 const routeTitles = {
   '/': 'Dashboard',
@@ -129,10 +133,39 @@ const Header = ({ onToggleMobileSidebar }) => {
     selectActiveField,
     formattedName,
     searchLocations,
+    clearSessionLocation,
   } = useLocationContext();
 
-  const { user, isAuthenticated, isFullyVerifiedFarmer, needsCombinedOnboarding, needsFaceVerification, needsFieldRegistration, logout } = useAuth();
+  const {
+    user,
+    isAuthenticated,
+    isFullyVerifiedFarmer,
+    faceEnrolled,
+    faceVerifiedForSession,
+    needsCombinedOnboarding,
+    needsFaceVerification,
+    needsFieldRegistration,
+    refreshAuthState,
+    logout,
+    deleteAccount,
+  } = useAuth();
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+
+  // Account Modals State
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [profileFullName, setProfileFullName] = useState('');
+  const [profileMobile, setProfileMobile] = useState('');
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileFeedback, setProfileFeedback] = useState('');
+
+  const [showSignOutModal, setShowSignOutModal] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+
+  const [showDeleteAccountModal, setShowDeleteAccountModal] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deleteAck, setDeleteAck] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   const [isLocationDropdownOpen, setIsLocationDropdownOpen] = useState(false);
   const [headerSearchQuery, setHeaderSearchQuery] = useState('');
@@ -590,23 +623,47 @@ const Header = ({ onToggleMobileSidebar }) => {
                     </span>
                   </div>
                 </div>
-                <Link
-                  to="/my-farm"
-                  className="flex items-center gap-2.5 px-3.5 py-2.5 text-slate-700 hover:bg-slate-50 hover:text-[#15803D] transition font-medium"
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProfileFullName(user.full_name || '');
+                    setProfileMobile(user.mobile_number || '');
+                    setProfileFeedback('');
+                    setShowProfileModal(true);
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-slate-700 hover:bg-slate-50 hover:text-[#15803D] transition font-medium text-left cursor-pointer"
                 >
                   <User className="w-4 h-4 text-slate-400" />
-                  <span>My Farm Records</span>
+                  <span>My Profile</span>
+                </button>
+                <Link
+                  to="/select-field"
+                  className="flex items-center gap-2.5 px-3.5 py-2.5 text-slate-700 hover:bg-slate-50 hover:text-[#15803D] transition font-medium"
+                >
+                  <MapPin className="w-4 h-4 text-slate-400" />
+                  <span>My Fields</span>
                 </Link>
                 <div className="border-t border-slate-100 my-1" />
                 <button
-                  onClick={async () => {
-                    await logout();
-                    navigate('/login');
+                  type="button"
+                  onClick={() => setShowSignOutModal(true)}
+                  className="w-full flex items-center gap-2.5 px-3.5 py-2 text-slate-700 hover:bg-slate-50 hover:text-amber-700 transition font-medium text-left cursor-pointer"
+                >
+                  <LogOut className="w-4 h-4 text-slate-400" />
+                  <span>Sign Out</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDeleteConfirmText('');
+                    setDeleteAck(false);
+                    setDeleteError('');
+                    setShowDeleteAccountModal(true);
                   }}
                   className="w-full flex items-center gap-2.5 px-3.5 py-2 text-red-600 hover:bg-red-50 transition font-medium text-left cursor-pointer"
                 >
-                  <LogOut className="w-4 h-4" />
-                  <span>Sign Out</span>
+                  <Trash2 className="w-4 h-4" />
+                  <span>Delete Account</span>
                 </button>
               </div>
             )}
@@ -624,6 +681,270 @@ const Header = ({ onToggleMobileSidebar }) => {
           </div>
         )}
       </div>
+
+      {/* My Profile Modal */}
+      {showProfileModal && user && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          onClick={() => !profileSaving && setShowProfileModal(false)}
+        >
+          <div
+            className="w-full max-w-md bg-white rounded-2xl border border-slate-200 p-6 shadow-xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-[#14532D]">My Farmer Profile</h3>
+                <p className="text-xs text-[#64748B]">Manage your AgriSphere account details</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowProfileModal(false)}
+                className="p-1 text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Full Name</label>
+                <input
+                  type="text"
+                  value={profileFullName}
+                  onChange={(e) => setProfileFullName(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-[#F8FAF6] px-3 py-2 text-sm text-slate-800 outline-none focus:border-[#15803D]"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Google Email (Read-Only)</label>
+                <input
+                  type="email"
+                  readOnly
+                  value={user.email || ''}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm text-slate-500 cursor-not-allowed"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Mobile Number</label>
+                <input
+                  type="text"
+                  value={profileMobile}
+                  onChange={(e) => setProfileMobile(e.target.value)}
+                  placeholder="+91 ..."
+                  className="w-full rounded-lg border border-slate-200 bg-[#F8FAF6] px-3 py-2 text-sm text-slate-800 outline-none focus:border-[#15803D]"
+                />
+              </div>
+              <div className="p-3 rounded-xl bg-[#F8FAF6] border border-slate-200 flex items-center justify-between">
+                <span className="font-semibold text-slate-700 flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-[#15803D]" />
+                  Face Authentication
+                </span>
+                <span className={`font-bold ${faceEnrolled ? 'text-[#15803D]' : 'text-amber-600'}`}>
+                  {faceEnrolled ? 'Enrolled & Active' : 'Not Enrolled'}
+                </span>
+              </div>
+              {profileFeedback && (
+                <p className="text-xs font-semibold text-[#15803D]">{profileFeedback}</p>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setShowProfileModal(false)}
+                className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                disabled={profileSaving || profileFullName.trim().length < 2}
+                onClick={async () => {
+                  setProfileSaving(true);
+                  setProfileFeedback('');
+                  try {
+                    await profileApi.updateProfile({
+                      fullName: profileFullName.trim(),
+                      mobileNumber: profileMobile.trim() || undefined,
+                    });
+                    await refreshAuthState();
+                    setProfileFeedback('Profile updated successfully.');
+                  } catch (err) {
+                    setProfileFeedback(err?.response?.data?.message || 'Update failed.');
+                  } finally {
+                    setProfileSaving(false);
+                  }
+                }}
+                className="px-4 py-2 rounded-lg bg-[#15803D] hover:bg-[#14532D] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+              >
+                {profileSaving ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Sign Out Confirmation Modal */}
+      {showSignOutModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          onClick={() => !signingOut && setShowSignOutModal(false)}
+        >
+          <div
+            className="w-full max-w-sm bg-white rounded-2xl border border-slate-200 p-6 shadow-xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-2.5 text-[#14532D]">
+              <LogOut className="w-5 h-5 text-[#15803D]" />
+              <h3 className="text-base font-bold">Confirm Sign Out</h3>
+            </div>
+            <p className="text-xs text-[#64748B] leading-relaxed">
+              Are you sure you want to sign out? Your profile, registered fields, and farm records will remain safely saved for your next sign-in.
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={signingOut}
+                onClick={() => setShowSignOutModal(false)}
+                className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={signingOut}
+                onClick={async () => {
+                  setSigningOut(true);
+                  clearSessionLocation();
+                  await logout();
+                  setSigningOut(false);
+                  setShowSignOutModal(false);
+                  navigate('/', { replace: true });
+                }}
+                className="px-4 py-2 rounded-lg bg-[#15803D] hover:bg-[#14532D] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+              >
+                {signingOut ? 'Signing Out...' : 'Sign Out'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Permanent Delete Account Modal */}
+      {showDeleteAccountModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          onClick={() => !deletingAccount && setShowDeleteAccountModal(false)}
+        >
+          <div
+            className="w-full max-w-md bg-white rounded-2xl border border-rose-200 p-6 shadow-xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between">
+              <div className="flex items-center gap-2.5 text-rose-600">
+                <Trash2 className="w-5 h-5" />
+                <h3 className="text-base font-bold text-slate-900">Delete AgriSphere Account</h3>
+              </div>
+              <button
+                type="button"
+                disabled={deletingAccount}
+                onClick={() => setShowDeleteAccountModal(false)}
+                className="p-1 text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 space-y-1.5">
+              <p className="font-bold">Warning: This action is permanent and cannot be undone.</p>
+              <p className="leading-relaxed">
+                Deleting your account permanently removes your farmer profile, all registered agricultural fields, and your encrypted face-authentication enrollment. Any completed marketplace orders/payments are anonymized and retained for legal accounting records.
+              </p>
+            </div>
+
+            {!faceVerifiedForSession ? (
+              <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-2">
+                <p className="font-bold flex items-center gap-1.5">
+                  <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
+                  Identity Verification Required
+                </p>
+                <p>You must complete face verification for this session before deleting your account.</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowDeleteAccountModal(false);
+                    navigate('/face-verify');
+                  }}
+                  className="px-3.5 py-1.5 rounded-lg bg-[#15803D] text-white font-bold text-xs cursor-pointer"
+                >
+                  Verify Face Now
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-3 text-xs">
+                <label className="flex items-start gap-2 cursor-pointer text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={deleteAck}
+                    onChange={(e) => setDeleteAck(e.target.checked)}
+                    className="mt-0.5 rounded border-slate-300 text-rose-600"
+                  />
+                  <span>I understand my profile, fields, and biometric enrollment will be permanently deleted.</span>
+                </label>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Type <span className="text-rose-600">DELETE</span> to confirm
+                  </label>
+                  <input
+                    type="text"
+                    value={deleteConfirmText}
+                    onChange={(e) => setDeleteConfirmText(e.target.value)}
+                    placeholder="DELETE"
+                    className="w-full rounded-lg border border-slate-200 bg-[#F8FAF6] px-3 py-2 text-sm text-slate-800 outline-none focus:border-rose-500"
+                  />
+                </div>
+
+                {deleteError && (
+                  <p className="text-xs font-semibold text-rose-600">{deleteError}</p>
+                )}
+
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    disabled={deletingAccount}
+                    onClick={() => setShowDeleteAccountModal(false)}
+                    className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deletingAccount || !deleteAck || deleteConfirmText.trim() !== 'DELETE'}
+                    onClick={async () => {
+                      setDeletingAccount(true);
+                      setDeleteError('');
+                      const res = await deleteAccount('DELETE');
+                      setDeletingAccount(false);
+                      if (!res.success) {
+                        setDeleteError(res.message || 'Failed to delete account.');
+                        return;
+                      }
+                      clearSessionLocation();
+                      setShowDeleteAccountModal(false);
+                      navigate('/', { replace: true });
+                    }}
+                    className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    {deletingAccount ? 'Deleting Account...' : 'Permanently Delete Account'}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </header>
   );
 };

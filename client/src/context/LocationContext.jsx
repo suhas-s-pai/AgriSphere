@@ -30,6 +30,8 @@ const formatTimeFromIso = (isoStr) => {
 
 const LocationContext = createContext(null);
 
+const SELECTED_FIELD_SESSION_KEY = 'agrisphere_selected_field_id';
+
 export const LocationProvider = ({ children }) => {
   const { isAuthenticated, faceVerifiedForSession, setFieldCount } = useAuth();
 
@@ -185,7 +187,18 @@ export const LocationProvider = ({ children }) => {
       const res = await fieldApi.listFields();
       const data = res?.data?.data || {};
       const nextFields = Array.isArray(data.fields) ? data.fields : [];
-      const nextActive = data.activeField || nextFields.find((f) => f.is_active) || nextFields[0] || null;
+
+      let sessionSelectedId = null;
+      try {
+        sessionSelectedId = sessionStorage.getItem(SELECTED_FIELD_SESSION_KEY);
+      } catch {
+        // ignore
+      }
+
+      // Mandatory field selection: only restore if explicitly chosen in THIS session
+      const nextActive = sessionSelectedId
+        ? nextFields.find((f) => f.id === sessionSelectedId) || null
+        : null;
 
       if (!isMountedRef.current) return nextFields;
       setFields(nextFields);
@@ -224,7 +237,28 @@ export const LocationProvider = ({ children }) => {
     }
   }, [isAuthenticated, faceVerifiedForSession, activeField, fetchWeather]);
 
+  const clearSessionLocation = useCallback(() => {
+    try {
+      sessionStorage.removeItem(SELECTED_FIELD_SESSION_KEY);
+      localStorage.removeItem('agrisphere_soil_test_v1');
+      localStorage.removeItem('agrisphere_registered_farm_v1');
+    } catch {
+      // ignore
+    }
+    setActiveField(null);
+    setWeatherData(null);
+    setWeatherError(null);
+  }, []);
+
   const selectActiveField = useCallback(async (fieldId) => {
+    // Clear field-specific cached data when switching fields
+    try {
+      localStorage.removeItem('agrisphere_soil_test_v1');
+      localStorage.removeItem('agrisphere_registered_farm_v1');
+      sessionStorage.setItem(SELECTED_FIELD_SESSION_KEY, fieldId);
+    } catch {
+      // ignore
+    }
     const res = await fieldApi.activateField(fieldId);
     const data = res?.data?.data || {};
     if (data.fields) {
@@ -242,7 +276,14 @@ export const LocationProvider = ({ children }) => {
       setFields(data.fields);
       setFieldCount(data.fields.length);
     }
-    if (data.activeField) setActiveField(data.activeField);
+    if (payload.isActive && data.activeField) {
+      try {
+        sessionStorage.setItem(SELECTED_FIELD_SESSION_KEY, data.activeField.id);
+      } catch {
+        // ignore
+      }
+      setActiveField(data.activeField);
+    }
     return data;
   }, [setFieldCount]);
 
@@ -253,19 +294,32 @@ export const LocationProvider = ({ children }) => {
       setFields(data.fields);
       setFieldCount(data.fields.length);
     }
-    if (data.activeField) setActiveField(data.activeField);
+    if (activeField?.id === fieldId && data.field) {
+      setActiveField(data.field);
+    }
     return data;
-  }, [setFieldCount]);
+  }, [activeField?.id, setFieldCount]);
 
   const deleteField = useCallback(async (fieldId) => {
+    const deletingActive = activeField?.id === fieldId;
     const res = await fieldApi.deleteField(fieldId);
     const data = res?.data?.data || {};
     const nextFields = Array.isArray(data.fields) ? data.fields : [];
     setFields(nextFields);
     setFieldCount(nextFields.length);
-    setActiveField(data.activeField || null);
-    return data;
-  }, [setFieldCount]);
+    if (deletingActive) {
+      try {
+        sessionStorage.removeItem(SELECTED_FIELD_SESSION_KEY);
+        localStorage.removeItem('agrisphere_soil_test_v1');
+        localStorage.removeItem('agrisphere_registered_farm_v1');
+      } catch {
+        // ignore
+      }
+      setActiveField(null);
+      setWeatherData(null);
+    }
+    return { ...data, deletedWasActive: deletingActive };
+  }, [activeField?.id, setFieldCount]);
 
   // Optional one-shot GPS helper ONLY for Field Registration map convenience (never sets activeField automatically)
   const requestGpsHint = useCallback(() => {
@@ -344,6 +398,7 @@ export const LocationProvider = ({ children }) => {
     addField,
     updateField,
     deleteField,
+    clearSessionLocation,
 
     // Active Field Location Data (null before auth + verification + field registration)
     latitude,

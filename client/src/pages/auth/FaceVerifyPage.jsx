@@ -42,7 +42,7 @@ const FaceVerifyPage = () => {
       if (needsFieldRegistration) {
         navigate('/field-registration', { replace: true });
       } else {
-        navigate('/dashboard', { replace: true });
+        navigate('/select-field', { replace: true });
       }
     }
   }, [
@@ -76,7 +76,11 @@ const FaceVerifyPage = () => {
     }
 
     setFaceSessionToken(sessionToken);
-    navigate(needsFieldRegistration ? '/field-registration' : '/dashboard', { replace: true });
+    if (needsFieldRegistration) {
+      navigate('/field-registration', { replace: true });
+    } else {
+      navigate('/select-field', { replace: true });
+    }
   };
 
   if (isInitializing || !user) {
