@@ -128,6 +128,7 @@ const Header = ({ onToggleMobileSidebar }) => {
     hasActiveField,
     selectActiveField,
     formattedName,
+    searchLocations,
   } = useLocationContext();
 
   const { user, isAuthenticated, isFullyVerifiedFarmer, needsCombinedOnboarding, needsFaceVerification, needsFieldRegistration, logout } = useAuth();
@@ -141,6 +142,7 @@ const Header = ({ onToggleMobileSidebar }) => {
   const [placeSearchQuery, setPlaceSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [isSearchingPlaces, setIsSearchingPlaces] = useState(false);
+  const [placeSearchError, setPlaceSearchError] = useState('');
 
   const normalizedQuery = headerSearchQuery.trim().toLowerCase();
 
@@ -214,37 +216,52 @@ const Header = ({ onToggleMobileSidebar }) => {
       ? 'Disease & Pest Details'
       : 'AgriSphere');
 
-  // Live place search with debounce
+  // Live place search with debounce (used inside Active Field dropdown for adding/locating fields)
   useEffect(() => {
     const q = placeSearchQuery.trim();
 
     if (q.length < 2) {
       setSearchResults([]);
       setIsSearchingPlaces(false);
+      setPlaceSearchError('');
       return;
     }
 
+    let cancelled = false;
     setIsSearchingPlaces(true);
+    setPlaceSearchError('');
 
     const timer = setTimeout(async () => {
       try {
         const results = await searchLocations(q);
-        setSearchResults(results);
+        if (!cancelled) {
+          setSearchResults(Array.isArray(results) ? results : []);
+        }
       } catch (err) {
         console.warn('Place search error:', err);
+        if (!cancelled) {
+          setSearchResults([]);
+          setPlaceSearchError('Unable to search locations right now.');
+        }
       } finally {
-        setIsSearchingPlaces(false);
+        if (!cancelled) {
+          setIsSearchingPlaces(false);
+        }
       }
     }, 350);
 
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [placeSearchQuery, searchLocations]);
 
   const handleSelectSearchedPlace = (place) => {
-    setManualLocation(place);
     setPlaceSearchQuery('');
     setSearchResults([]);
+    setPlaceSearchError('');
     setIsLocationDropdownOpen(false);
+    navigate('/field-registration', { state: { prefillPlace: place } });
   };
 
   return (
@@ -405,6 +422,65 @@ const Header = ({ onToggleMobileSidebar }) => {
                 </div>
 
                 <div className="my-1 border-t border-slate-100" />
+
+                {/* Quick Location Search to Register a New Field */}
+                <div className="px-1 py-1.5 space-y-1.5">
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={placeSearchQuery}
+                      onChange={(e) => setPlaceSearchQuery(e.target.value)}
+                      placeholder="Search locality to add field..."
+                      className="w-full bg-[#F8FAF6] border border-slate-200 focus:border-[#15803D] rounded-md pl-8 pr-7 py-1.5 text-xs text-slate-800 placeholder-slate-400 outline-none"
+                    />
+                    {placeSearchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPlaceSearchQuery('');
+                          setSearchResults([]);
+                          setPlaceSearchError('');
+                        }}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+
+                  {isSearchingPlaces && (
+                    <div className="py-1.5 text-center text-[11px] text-slate-500 flex items-center justify-center gap-1.5">
+                      <Loader2 className="w-3 h-3 animate-spin text-[#15803D]" />
+                      <span>Searching places...</span>
+                    </div>
+                  )}
+
+                  {placeSearchError && (
+                    <p className="text-[11px] text-rose-600 px-1">{placeSearchError}</p>
+                  )}
+
+                  {!isSearchingPlaces && !placeSearchError && placeSearchQuery.trim().length >= 2 && searchResults.length === 0 && (
+                    <p className="text-[11px] text-slate-500 px-1">No matching locations found.</p>
+                  )}
+
+                  {searchResults.length > 0 && (
+                    <div className="max-h-32 overflow-y-auto space-y-0.5 border border-slate-100 rounded-md p-1 bg-slate-50/70">
+                      {searchResults.map((place) => (
+                        <button
+                          key={place.id}
+                          type="button"
+                          onClick={() => handleSelectSearchedPlace(place)}
+                          className="w-full text-left px-2 py-1.5 rounded text-xs hover:bg-[#DCFCE7] text-slate-800 hover:text-[#14532D] truncate block cursor-pointer transition-colors"
+                          title={place.displayName || place.formattedName}
+                        >
+                          <span className="font-semibold">{place.formattedName}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
                 <Link
                   to="/field-registration"
                   onClick={() => setIsLocationDropdownOpen(false)}

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import {
   MapPin,
   Search,
@@ -22,6 +22,7 @@ const DEFAULT_MAP_VIEW = [15.8497, 74.4977];
 
 const FieldRegistrationPage = () => {
   const navigate = useNavigate();
+  const routeLocation = useLocation();
   const { isAuthenticated, needsCombinedOnboarding, needsFaceVerification, isInitializing } = useAuth();
   const {
     fields,
@@ -53,6 +54,19 @@ const FieldRegistrationPage = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+
+  useEffect(() => {
+    const prefill = routeLocation.state?.prefillPlace;
+    if (prefill && prefill.latitude != null && prefill.longitude != null) {
+      setPickedCoords([Number(prefill.latitude), Number(prefill.longitude)]);
+      setAddress(prefill.fullAddress || prefill.displayName || prefill.formattedName || '');
+      setCity(prefill.city || '');
+      setDistrict(prefill.district || '');
+      setStateName(prefill.state || '');
+      setPincode(prefill.pincode || '');
+      setSearchQuery(prefill.formattedName || prefill.displayName || '');
+    }
+  }, [routeLocation.state]);
 
   useEffect(() => {
     if (isInitializing) return;
