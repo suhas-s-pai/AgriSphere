@@ -83,3 +83,64 @@
 .agri-map-marker span::first-letter {
   transform: rotate(45deg);
 }
+
+@keyframes agriFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes agriSway {
+  0%, 100% {
+    transform: rotate(-2deg);
+  }
+  50% {
+    transform: rotate(2.5deg);
+  }
+}
+
+@keyframes agriPulseGlow {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.8;
+    transform: scale(1.06);
+  }
+}
+
+.animate-agri-float {
+  animation: agriFloat 6s ease-in-out infinite;
+}
+
+.animate-agri-float-delayed {
+  animation: agriFloat 7.5s ease-in-out 1.2s infinite;
+}
+
+.animate-agri-sway {
+  transform-origin: bottom center;
+  animation: agriSway 5.5s ease-in-out infinite;
+}
+
+.animate-agri-glow {
+  animation: agriPulseGlow 7s ease-in-out infinite;
+}
+
+@keyframes agriFadeUp {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-agri-fade-up {
+  animation: agriFadeUp 0.35s ease-out both;
+}

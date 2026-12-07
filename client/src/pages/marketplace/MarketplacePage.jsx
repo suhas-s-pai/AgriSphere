@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   ShoppingCart,
   Search,
@@ -19,850 +19,1480 @@ import {
   Info,
   Navigation,
   Globe,
+  Star,
+  SlidersHorizontal,
+  ShieldCheck,
+  Building2,
+  ArrowUpDown,
+  ShoppingBag,
+  TrendingUp,
+  RefreshCw,
+  Loader2,
+  Scale,
+  Award,
+  Truck,
+  Send,
+  Sliders,
+  FileText,
+  Check,
+  AlertCircle,
+  HelpCircle,
 } from 'lucide-react';
 import LeafletMap from '../../components/common/LeafletMap.jsx';
 import { useLocationContext } from '../../context/LocationContext.jsx';
+import { useAuth } from '../../context/AuthContext.jsx';
+import { useCart } from '../../context/CartContext.jsx';
+import { productApi, shopApi, buyerApi } from '../../services/api.js';
 import { calculateDistanceKm } from '../../services/marketService.js';
 
-const STORAGE_KEY = 'agrisphere_marketplace_listings_v1';
+// Modals
+import CartDrawer from '../../components/marketplace/CartDrawer.jsx';
+import CheckoutModal from '../../components/marketplace/CheckoutModal.jsx';
+import ProductDetailModal from '../../components/marketplace/ProductDetailModal.jsx';
+import AddProductModal from '../../components/marketplace/AddProductModal.jsx';
+import SuggestShopModal from '../../components/marketplace/SuggestShopModal.jsx';
+import SellerDashboardModal from '../../components/marketplace/SellerDashboardModal.jsx';
+import BuyerDashboardModal from '../../components/marketplace/BuyerDashboardModal.jsx';
+import ReviewModal from '../../components/marketplace/ReviewModal.jsx';
+import AdminMarketplaceModal from '../../components/marketplace/AdminMarketplaceModal.jsx';
 
-// Regional Certified Agricultural Depots & Cooperative Outposts
-const baseAgriShops = [
-  {
-    id: 'shop-kssc',
-    name: 'KSSC Certified Seed Depot',
-    type: 'Seed Depot',
-    shopCategory: 'Seeds',
-    position: [15.8595, 74.5075],
-    color: '#15803D',
-    address: 'Gate 2, APMC Market Yard, Belagavi 590016',
-    contact: '+91 831 245 8820',
-    hours: 'Mon - Sat: 08:30 AM - 05:00 PM',
-    inventory: ['Certified Sona Masoori Paddy Seeds', 'Hybrid Maize 900M', 'TMV-2 Groundnut Seeds', 'Vegetable Seeds'],
-    description: 'Official Karnataka State Seed Corporation depot with certified high-germination foundation seeds.',
-  },
-  {
-    id: 'shop-krishi-rasayan',
-    name: 'District Krishi Rasayan & Fertilizers',
-    type: 'Fertilizer & Pesticide Depot',
-    shopCategory: 'Fertilizers',
-    position: [15.8542, 74.4982],
-    color: '#2563EB',
-    address: 'Near Old Post Office, Khade Bazar, Belagavi 590001',
-    contact: '+91 831 242 7710',
-    hours: 'Mon - Sat: 08:00 AM - 07:00 PM',
-    inventory: ['Neem Coated Urea (46% N)', 'DAP 18:46:0', 'MOP (Potash)', 'Mancozeb Fungicide', 'Micronutrient Mixtures'],
-    description: 'Licensed retail distributor of IFFCO, KRIBHCO fertilizers and approved bio-pesticides.',
-  },
-  {
-    id: 'shop-green-earth',
-    name: 'Green Earth Bio-Inputs & Vermicompost Hub',
-    type: 'Bio-Fertilizer Depot',
-    shopCategory: 'Bio-Fertilizers',
-    position: [15.8672, 74.5310],
-    color: '#059669',
-    address: 'Survey No. 88, Sambra Road, Belagavi Rural 591124',
-    contact: '+91 94482 10934',
-    hours: 'Mon - Sat: 07:00 AM - 06:00 PM',
-    inventory: ['Enriched Vermicompost (50kg bags)', 'Trichoderma Viride', 'PSB Bio-Culture', 'Jeevamrutha Kits'],
-    description: 'Farmer cooperative organic input center producing lab-tested vermicompost and microbial cultures.',
-  },
-  {
-    id: 'shop-kisan-hardware',
-    name: 'Kisan Agro Supplies & Safety Hardware',
-    type: 'Agricultural Supply Store',
-    shopCategory: 'Supplies',
-    position: [15.8510, 74.5020],
-    color: '#0D9488',
-    address: 'Shop 14, Raviwar Peth, Belagavi 590002',
-    contact: '+91 831 242 1904',
-    hours: 'Mon - Sat: 08:30 AM - 07:30 PM',
-    inventory: ['16L Battery Knapsack Sprayers', 'Drip Lateral Pipes & Fittings', 'HDPE Tarpaulins', 'Mulching Film'],
-    description: 'Agricultural supply store for knapsack sprayers, drip fittings, tarpaulins, and farm tools.',
-  },
-  {
-    id: 'shop-patil-produce',
-    name: 'Farmer Direct Harvest Outpost',
-    type: 'Farm Produce Seller',
-    shopCategory: 'Produce',
-    position: [15.8320, 74.5240],
-    color: '#D97706',
-    address: 'Bailhongal Road, Near Toll Plaza, Belagavi Rural',
-    contact: '+91 98455 33102',
-    hours: 'Mon - Sun: 07:00 AM - 06:00 PM',
-    inventory: ['Grade A Sun-Dried Maize', 'Fresh Harvested Field Tomatoes', 'Bellary Red Onions'],
-    description: 'Direct farm gate selling outpost offering bulk harvested grains and seasonal produce without intermediaries.',
-  },
-  {
-    id: 'shop-gokak-organic',
-    name: 'Gokak Valley Organic Seeds & Neem Depot',
-    type: 'Seed & Pesticide Shop',
-    shopCategory: 'Pesticides',
-    position: [16.1702, 74.8305],
-    color: '#7C3AED',
-    address: 'APMC Complex, Station Road, Gokak 591307',
-    contact: '+91 8332 227 410',
-    hours: 'Mon - Sat: 08:00 AM - 06:30 PM',
-    inventory: ['Pure Cold-Pressed Neem Oil (1500 PPM)', 'Native Vegetable Seeds', 'Copper Oxychloride', 'Sticky Traps'],
-    description: 'Specialized in organic crop protection, botanical neem extracts, and regional vegetable seeds.',
-  },
+// New Farmer Selling Profit Modals
+import ProfitCalculatorDrawer from '../../components/marketplace/ProfitCalculatorDrawer.jsx';
+import BuyerComparisonModal from '../../components/marketplace/BuyerComparisonModal.jsx';
+import SellingEnquiryModal from '../../components/marketplace/SellingEnquiryModal.jsx';
+import FarmerEnquiriesModal from '../../components/marketplace/FarmerEnquiriesModal.jsx';
+
+// Popular crops in Karnataka with verified buying demand
+const POPULAR_CROPS = [
+  { name: 'Tomato', category: 'Vegetables', defaultUnit: 'kg' },
+  { name: 'Onion', category: 'Vegetables', defaultUnit: 'kg' },
+  { name: 'Potato', category: 'Vegetables', defaultUnit: 'kg' },
+  { name: 'Maize', category: 'Grains & Cereals', defaultUnit: 'quintal' },
+  { name: 'Soybean', category: 'Oilseeds', defaultUnit: 'quintal' },
+  { name: 'Cotton', category: 'Commercial Crops', defaultUnit: 'quintal' },
+  { name: 'Paddy', category: 'Grains & Cereals', defaultUnit: 'quintal' },
+  { name: 'Chilli', category: 'Spices', defaultUnit: 'kg' },
+  { name: 'Arecanut', category: 'Commercial Crops', defaultUnit: 'kg' },
+  { name: 'Coconut', category: 'Commercial Crops', defaultUnit: 'kg' },
 ];
 
-const initialDefaultProducts = [
-  {
-    id: 'prod-1',
-    title: 'Certified Sona Masoori Paddy Seeds (CS-1)',
-    category: 'Seeds',
-    price: '₹1,450',
-    unit: 'per 25 kg bag',
-    stock: '45 Bags in stock',
-    shopId: 'shop-kssc',
-    seller: 'KSSC Certified Seed Depot',
-    location: 'APMC Yard, Belagavi',
-    contact: '+91 831 245 8820',
-    description: 'Government certified high-germination (98%) foundation seeds with official germination certificate.',
-  },
-  {
-    id: 'prod-2',
-    title: 'Enriched Vermicompost (Organic Earthworm Compost)',
-    category: 'Bio-Fertilizers',
-    price: '₹350',
-    unit: 'per 50 kg bag',
-    stock: '120 Bags available',
-    shopId: 'shop-green-earth',
-    seller: 'Green Earth Bio-Inputs',
-    location: 'Sambra Road, Belagavi Rural',
-    contact: '+91 94482 10934',
-    description: 'Fully matured cow dung vermicompost enriched with Trichoderma and PSB phosphate-solubilizing bio-culture.',
-  },
-  {
-    id: 'prod-3',
-    title: '16-Liter 12V Battery Powered Knapsack Sprayer',
-    category: 'Agri Supplies',
-    price: '₹2,650',
-    unit: 'per unit',
-    stock: '15 Units in stock',
-    shopId: 'shop-kisan-hardware',
-    seller: 'Kisan Agro Supplies',
-    location: 'Raviwar Peth, Belagavi',
-    contact: '+91 831 242 1904',
-    description: 'Heavy-duty dual-motor knapsack sprayer with brass lance, 4 nozzle set, and 6-hour continuous battery backup.',
-  },
-  {
-    id: 'prod-4',
-    title: 'Fresh Harvested Hybrid Maize (Grade A Grain)',
-    category: 'Produce Listing',
-    price: '₹2,250',
-    unit: 'per quintal',
-    stock: '80 Quintals lot',
-    shopId: 'shop-patil-produce',
-    seller: 'Basavaraj Patil (Farmer)',
-    location: 'Bailhongal Road Outpost',
-    contact: '+91 98455 33102',
-    description: 'Sun-dried maize with <14% moisture, cleaned and packed in 50kg gunny bags. Ready for direct bulk pickup.',
-  },
-  {
-    id: 'prod-5',
-    title: 'Cold-Pressed Pure Neem Oil (1500 PPM Azadirachtin)',
-    category: 'Crop Protection',
-    price: '₹420',
-    unit: 'per 1 Liter bottle',
-    stock: '60 Liters in stock',
-    shopId: 'shop-gokak-organic',
-    seller: 'Gokak Valley Organic Seeds',
-    location: 'APMC Complex, Gokak',
-    contact: '+91 8332 227 410',
-    description: '100% natural water-soluble bio-pesticide for sucking pest control and leaf miner prevention.',
-  },
-  {
-    id: 'prod-6',
-    title: 'Neem-Coated Urea (46% N) Subsidized Bag',
-    category: 'Fertilizers',
-    price: '₹266.50',
-    unit: 'per 45 kg bag (Govt. Subsidized)',
-    stock: '250 Bags in stock',
-    shopId: 'shop-krishi-rasayan',
-    seller: 'District Krishi Rasayan',
-    location: 'Khade Bazar, Belagavi',
-    contact: '+91 831 242 7710',
-    description: 'High-purity urea with neem oil coating for sustained nitrogen release and minimum leaching losses.',
-  },
+const CROP_CATEGORIES = [
+  'All',
+  'Vegetables',
+  'Grains & Cereals',
+  'Commercial Crops',
+  'Oilseeds',
+  'Spices',
 ];
 
-const categories = ['All', 'Seeds', 'Fertilizers', 'Bio-Fertilizers', 'Crop Protection', 'Agri Supplies', 'Produce Listing'];
+// 10 Standardized Categories for Buy-Inputs Mode
+const PRODUCT_CATEGORIES = [
+  'All',
+  'Seeds',
+  'Fertilizers',
+  'Organic Fertilizers',
+  'Bio-Fertilizers',
+  'Pesticides and Crop Protection',
+  'Agricultural Machinery',
+  'Irrigation Equipment',
+  'Farming Tools',
+  'Animal Husbandry Supplies',
+  'Harvested Crops and Farm Produce',
+];
 
 const MarketplacePage = () => {
-  const {
-    latitude,
-    longitude,
-    city,
-    district,
-    state,
-    formattedName,
-    isGps,
-    isGlobal,
-  } = useLocationContext();
+  const { activeField, hasActiveField, latitude, longitude, formattedName } = useLocationContext();
+  const { user, sellerProfile, isAuthenticated, isSeller, isVerifiedSeller, openAuthModal, logout } = useAuth();
+  const { openCart, totalItemCount } = useCart();
 
-  const userLat = latitude ?? 15.8497;
-  const userLng = longitude ?? 74.4977;
-  const hasUserCoords = latitude != null && longitude != null;
+  // Mode Switch: 'sell' (Farmer Selling & Profit Maximizer) vs 'buy' (Input Store)
+  const [activeTab, setActiveTab] = useState('sell'); // 'sell' | 'buy'
 
-  // Load persisted products from localStorage or use defaults
-  const [products, setProducts] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch (e) {
-      // ignore
-    }
-    return initialDefaultProducts;
+  // =========================================================================
+  // FARMER SELLING (PROFIT MAXIMIZATION) STATE
+  // =========================================================================
+  const [sellingCrop, setSellingCrop] = useState('Tomato');
+  const [sellingCategory, setSellingCategory] = useState('All');
+  const [sellingQuantity, setSellingQuantity] = useState(100);
+  const [sellingUnit, setSellingUnit] = useState('kg'); // 'kg' | 'quintal' | 'ton'
+  const [sellingQualityGrade, setSellingQualityGrade] = useState('Grade A');
+  const [sellingExpectedPrice, setSellingExpectedPrice] = useState('');
+  const [sellingRadiusFilter, setSellingRadiusFilter] = useState('all'); // '5', '10', '25', '50', 'all'
+  const [sellingSortBy, setSellingSortBy] = useState('net_profit'); // 'net_profit' | 'price' | 'distance' | 'gross_revenue'
+  const [selectedBuyerId, setSelectedBuyerId] = useState(null);
+
+  // Transport and expense settings (customizable by farmer)
+  const [transportSettings, setTransportSettings] = useState({
+    baseFare: 120, // ₹ vehicle dispatch fee
+    ratePerKm: 12, // ₹ per km
+    loadingPerQuintal: 15, // ₹ per quintal (₹0.15/kg)
+    packagingPerKg: 0.5, // ₹ per kg
+    otherCharges: 10, // ₹ mandi weighment / slip
   });
 
+  // Buyers discovery live state
+  const [discoveryData, setDiscoveryData] = useState({
+    buyers: [],
+    recommendation: null,
+    totalMatches: 0,
+  });
+  const [loadingBuyers, setLoadingBuyers] = useState(true);
+
+  // Selected buyers for side-by-side comparison (IDs)
+  const [comparedBuyerIds, setComparedBuyerIds] = useState(new Set());
+
+  // Modals for Selling Flow
+  const [showProfitCalculator, setShowProfitCalculator] = useState(false);
+  const [showComparisonModal, setShowComparisonModal] = useState(false);
+  const [enquiryBuyer, setEnquiryBuyer] = useState(null); // active buyer for enquiry
+  const [showEnquiriesModal, setShowEnquiriesModal] = useState(false);
+  const [sellingEnquiryCount, setSellingEnquiryCount] = useState(1);
+
+  // =========================================================================
+  // INPUT SHOPPING (EXISTING STORE) STATE
+  // =========================================================================
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedShopId, setSelectedShopId] = useState(null);
-  const [viewMode, setViewMode] = useState('split'); // 'split', 'products', 'map'
+  const [radiusFilter, setRadiusFilter] = useState('all');
+  const [sortBy, setSortBy] = useState('distance');
+  const [inStockOnly, setInStockOnly] = useState(false);
+  const [viewMode, setViewMode] = useState('split'); // 'split' | 'products' | 'map'
+  const [products, setProducts] = useState([]);
+  const [shops, setShops] = useState([]);
+  const [loadingStore, setLoadingStore] = useState(false);
+
+  // Existing Modals
   const [selectedProduct, setSelectedProduct] = useState(null);
-  const [showListingModal, setShowListingModal] = useState(false);
+  const [showAddProductModal, setShowAddProductModal] = useState(false);
+  const [editingProduct, setEditingProduct] = useState(null);
+  const [showSuggestShopModal, setShowSuggestShopModal] = useState(false);
+  const [showSellerDashboard, setShowSellerDashboard] = useState(false);
+  const [showBuyerDashboard, setShowBuyerDashboard] = useState(false);
+  const [showAdminModal, setShowAdminModal] = useState(false);
+  const [reviewModalData, setReviewModalData] = useState(null);
 
-  const defaultUserLocation = [district, city].filter(Boolean).join(', ') || formattedName || 'Local Farm';
+  // Extract Coordinates Strictly from Selected Active Field
+  const hasCoordinates = Boolean(hasActiveField && latitude != null && longitude != null);
+  const userLat = hasCoordinates ? Number(latitude) : null;
+  const userLng = hasCoordinates ? Number(longitude) : null;
 
-  const [newListing, setNewListing] = useState({
-    title: '',
-    category: 'Produce Listing',
-    price: '',
-    unit: 'per quintal',
-    stock: '',
-    seller: 'Registered Farmer',
-    location: defaultUserLocation,
-    contact: '+91 98451 22910',
-    description: '',
-  });
-
-  // Keep location updated in form
-  useEffect(() => {
-    setNewListing((prev) => ({
-      ...prev,
-      location: defaultUserLocation,
-    }));
-  }, [defaultUserLocation]);
-
-  // Persist products
-  const saveProducts = (updated) => {
-    setProducts(updated);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-    } catch (e) {
-      // ignore
+  // =========================================================================
+  // 1. FETCH BUYERS & PROFIT CALCULATIONS
+  // =========================================================================
+  const fetchNearbyBuyers = useCallback(async () => {
+    if (!hasCoordinates || userLat == null || userLng == null) {
+      setDiscoveryData({ buyers: [], recommendation: null, totalMatches: 0 });
+      setLoadingBuyers(false);
+      return;
     }
+    setLoadingBuyers(true);
+    try {
+      const params = {
+        crop: sellingCrop,
+        category: sellingCategory !== 'All' ? sellingCategory : undefined,
+        quantity: sellingQuantity,
+        unit: sellingUnit,
+        grade: sellingQualityGrade,
+        minExpectedPrice: sellingExpectedPrice || undefined,
+        userLat,
+        userLng,
+        maxDistanceKm: sellingRadiusFilter !== 'all' ? Number(sellingRadiusFilter) : undefined,
+        baseFare: transportSettings.baseFare,
+        ratePerKm: transportSettings.ratePerKm,
+        loadingPerQuintal: transportSettings.loadingPerQuintal,
+        packagingPerKg: transportSettings.packagingPerKg,
+        otherCharges: transportSettings.otherCharges,
+        sortBy: sellingSortBy,
+      };
+
+      const res = await buyerApi.discoverBuyers(params);
+      if (res.data?.status === 'success') {
+        const payload = res.data.data;
+        setDiscoveryData({
+          buyers: payload.buyers || [],
+          recommendation: payload.recommendation || null,
+          totalMatches: payload.totalMatches || 0,
+        });
+      }
+    } catch (err) {
+      console.warn('Failed to discover buyers:', err);
+    } finally {
+      setLoadingBuyers(false);
+    }
+  }, [
+    sellingCrop,
+    sellingCategory,
+    sellingQuantity,
+    sellingUnit,
+    sellingQualityGrade,
+    sellingExpectedPrice,
+    userLat,
+    userLng,
+    sellingRadiusFilter,
+    transportSettings,
+    sellingSortBy,
+  ]);
+
+  useEffect(() => {
+    if (activeTab === 'sell') {
+      fetchNearbyBuyers();
+    }
+  }, [fetchNearbyBuyers, activeTab]);
+
+  // =========================================================================
+  // 2. FETCH STORE PRODUCTS & SHOPS (BUY INPUTS MODE)
+  // =========================================================================
+  const loadMarketplaceData = useCallback(async () => {
+    if (!hasCoordinates || userLat == null || userLng == null) {
+      setProducts([]);
+      setShops([]);
+      setLoadingStore(false);
+      return;
+    }
+    setLoadingStore(true);
+    try {
+      const productParams = {
+        category: selectedCategory !== 'All' ? selectedCategory : undefined,
+        search: searchQuery.trim() || undefined,
+        userLat,
+        userLng,
+        maxDistanceKm: radiusFilter !== 'all' ? Number(radiusFilter) : undefined,
+        sort: sortBy,
+        inStockOnly: inStockOnly ? 'true' : undefined,
+      };
+
+      const shopParams = {
+        category: selectedCategory !== 'All' ? selectedCategory : undefined,
+        userLat,
+        userLng,
+        maxDistanceKm: radiusFilter !== 'all' ? Number(radiusFilter) : undefined,
+      };
+
+      const [prodRes, shopRes] = await Promise.all([
+        productApi.listProducts(productParams),
+        shopApi.listShops(shopParams),
+      ]);
+
+      if (prodRes.data?.status === 'success') {
+        const rawProducts = prodRes.data.data || [];
+        const seenIds = new Set();
+        const seenKeys = new Set();
+        const unique = [];
+        for (const p of rawProducts) {
+          if (!p || !p.id || seenIds.has(p.id)) continue;
+          seenIds.add(p.id);
+          const key = `${(p.title || '').trim().toLowerCase()}__${(p.seller_id || p.seller_name || '').trim().toLowerCase()}`;
+          if (seenKeys.has(key)) continue;
+          seenKeys.add(key);
+          unique.push(p);
+        }
+        setProducts(unique);
+      }
+      if (shopRes.data?.status === 'success') {
+        setShops(shopRes.data.data || []);
+      }
+    } catch (err) {
+      console.warn('Backend store fetch error:', err);
+    } finally {
+      setLoadingStore(false);
+    }
+  }, [selectedCategory, searchQuery, radiusFilter, sortBy, inStockOnly, userLat, userLng]);
+
+  useEffect(() => {
+    if (activeTab === 'buy') {
+      loadMarketplaceData();
+    }
+  }, [loadMarketplaceData, activeTab]);
+
+  // Fetch enquiries count for badge
+  useEffect(() => {
+    buyerApi.getEnquiries().then((res) => {
+      if (res.data?.status === 'success') {
+        setSellingEnquiryCount(res.data.count || res.data.data?.length || 0);
+      }
+    }).catch(() => {});
+  }, []);
+
+  // Toggle buyer selection for side-by-side comparison
+  const toggleCompareBuyer = (buyerId) => {
+    setComparedBuyerIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(buyerId)) {
+        next.delete(buyerId);
+      } else {
+        if (next.size >= 4) {
+          alert('You can compare up to 4 buyers side by side.');
+          return prev;
+        }
+        next.add(buyerId);
+      }
+      return next;
+    });
   };
 
-  // Compute live distances for shops
-  const agriShopsWithDistances = useMemo(() => {
-    return baseAgriShops.map((shop) => {
-      const distanceKm = hasUserCoords
-        ? calculateDistanceKm(
-            userLat,
-            userLng,
-            shop.position[0],
-            shop.position[1]
-          )
-        : null;
-      return {
-        ...shop,
-        distanceKm,
-      };
-    }).sort((a, b) => {
-      if (a.distanceKm != null && b.distanceKm != null) return a.distanceKm - b.distanceKm;
-      return 0;
-    });
-  }, [hasUserCoords, userLat, userLng]);
+  const comparedBuyersList = useMemo(() => {
+    return discoveryData.buyers.filter((b) => comparedBuyerIds.has(b.id));
+  }, [discoveryData.buyers, comparedBuyerIds]);
 
-  // Filtered Products
-  const filteredProducts = useMemo(() => {
-    return products.filter((prod) => {
-      const matchesCategory =
-        selectedCategory === 'All' || prod.category === selectedCategory;
-      const q = searchQuery.trim().toLowerCase();
-      const matchesQuery =
-        !q ||
-        prod.title.toLowerCase().includes(q) ||
-        prod.seller.toLowerCase().includes(q) ||
-        prod.location.toLowerCase().includes(q) ||
-        prod.description.toLowerCase().includes(q);
-      const matchesShop =
-        !selectedShopId || prod.shopId === selectedShopId;
-      return matchesCategory && matchesQuery && matchesShop;
-    });
-  }, [products, selectedCategory, searchQuery, selectedShopId]);
-
-  // Filtered Shops for Map
-  const filteredShops = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return agriShopsWithDistances.filter((shop) => {
-      const matchesQuery =
-        !q ||
-        shop.name.toLowerCase().includes(q) ||
-        shop.type.toLowerCase().includes(q) ||
-        shop.address.toLowerCase().includes(q) ||
-        shop.inventory.some((inv) => inv.toLowerCase().includes(q));
-      return matchesQuery;
-    });
-  }, [agriShopsWithDistances, searchQuery]);
-
-  // Map markers: User location + shops
+  // =========================================================================
+  // MAP MARKERS: BUYER SELL MODE vs STORE BUY MODE
+  // =========================================================================
   const mapMarkers = useMemo(() => {
     const list = [];
-    if (hasUserCoords) {
+    if (hasCoordinates) {
       list.push({
         id: 'user-pin',
-        title: `Your Active Location (${formattedName})`,
-        type: isGps ? 'GPS Verified' : 'Location',
+        title: `Your Field (${activeField?.field_name || formattedName})`,
+        type: 'Selected Field',
         position: [userLat, userLng],
         color: '#2563EB',
         description: `Coordinates: ${userLat.toFixed(4)}°N, ${userLng.toFixed(4)}°E`,
       });
     }
 
-    filteredShops.forEach((shop) => {
-      list.push({
-        id: shop.id,
-        title: shop.name,
-        type: `${shop.type} • ${shop.distanceKm != null ? `${shop.distanceKm} km away` : 'Regional Depot'}`,
-        position: shop.position,
-        color: shop.color,
-        address: shop.address,
-        contact: shop.contact,
-        description: `${shop.distanceKm != null ? `Distance: ${shop.distanceKm} km. ` : ''}Available: ${shop.inventory.join(', ')}. Hours: ${shop.hours}`,
+    if (activeTab === 'sell') {
+      discoveryData.buyers.forEach((b) => {
+        const isBest = b.isBestNetProfit;
+        list.push({
+          id: b.id,
+          title: b.name,
+          type: `${b.category_label || b.buyer_type} • ${b.distanceKm != null ? `${b.distanceKm} km` : ''}`,
+          position: b.position,
+          color: isBest ? '#15803D' : b.isHighestPrice ? '#2563EB' : '#D97706',
+          address: b.address,
+          contact: b.contact,
+          description: `Price: ₹${b.offered_price_per_kg}/kg | Est. Net Profit: ₹${b.financials.netProfit?.toLocaleString('en-IN')} | Distance: ${b.distanceKm} km. Phone: ${b.contact || 'N/A'}`,
+        });
       });
-    });
+    } else {
+      shops.forEach((shop) => {
+        const lat = shop.latitude ?? shop.position?.[0];
+        const lng = shop.longitude ?? shop.position?.[1];
+        if (lat == null || lng == null) return;
+        list.push({
+          id: shop.id,
+          title: shop.name,
+          type: `${shop.category || 'Agricultural Depot'} • ${shop.distanceKm != null ? `${shop.distanceKm} km` : ''}`,
+          position: [lat, lng],
+          color: shop.is_verified ? '#15803D' : '#D97706',
+          address: shop.address,
+          contact: shop.contact,
+          description: `Items: ${(shop.inventory_summary || []).join(', ')}. Contact: ${shop.contact || 'N/A'}`,
+        });
+      });
+    }
 
     return list;
-  }, [hasUserCoords, userLat, userLng, formattedName, isGps, filteredShops]);
+  }, [hasCoordinates, activeField?.field_name, userLat, userLng, formattedName, activeTab, discoveryData.buyers, shops]);
 
-  const handleLocateSellerOnMap = (shopId) => {
-    setSelectedShopId(shopId);
-    if (viewMode === 'products') {
-      setViewMode('split');
-    }
-  };
-
-  const handleAddListing = (e) => {
-    e.preventDefault();
-    if (!newListing.title || !newListing.price) return;
-
-    const updated = [
-      {
-        id: `prod-${Date.now()}`,
-        shopId: null,
-        ...newListing,
-      },
-      ...products,
-    ];
-
-    saveProducts(updated);
-
-    setNewListing({
-      title: '',
-      category: 'Produce Listing',
-      price: '',
-      unit: 'per quintal',
-      stock: '',
-      seller: 'Registered Farmer',
-      location: defaultUserLocation,
-      contact: '+91 98451 22910',
-      description: '',
-    });
-    setShowListingModal(false);
-  };
-
-  const activeShop = agriShopsWithDistances.find((s) => s.id === selectedShopId);
-  const mapCenter = activeShop ? activeShop.position : [userLat, userLng];
+  const activeBuyer = discoveryData.buyers.find((b) => b.id === selectedBuyerId);
+  const mapCenter = activeBuyer ? activeBuyer.position : hasCoordinates ? [userLat, userLng] : [20.5937, 78.9629];
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-      {/* Header */}
-      <div className="bg-white rounded-xl border border-slate-200 p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#15803D] bg-[#DCFCE7] px-2.5 py-1 rounded-md mb-2">
-            <ShoppingCart className="w-3.5 h-3.5" />
-            <span>Agricultural Supplies & Direct Farm Listings</span>
-          </div>
-          <h1 className="text-2xl font-bold text-[#14532D]">Marketplace & Seller Map</h1>
-          <p className="text-sm text-[#64748B] mt-1">
-            Discover seeds, fertilizers, pesticides, farm supplies, and farmer produce near{' '}
-            <span className="font-semibold text-slate-800">{formattedName}</span>.
-          </p>
-        </div>
-
-        {/* Action Buttons */}
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="flex items-center gap-1.5 bg-[#F8FAF6] border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-[#1F2937]">
-            {isGps ? (
-              <Navigation className="w-3.5 h-3.5 text-[#15803D]" />
-            ) : isGlobal ? (
-              <Globe className="w-3.5 h-3.5 text-slate-500" />
-            ) : (
-              <MapPin className="w-3.5 h-3.5 text-[#15803D]" />
-            )}
-            <span className="font-semibold truncate max-w-[140px]">{formattedName}</span>
-          </div>
-          <button
-            onClick={() => setShowListingModal(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#15803D] text-white hover:bg-[#14532D] text-xs font-bold transition-colors shadow-xs"
-          >
-            <Plus className="w-4 h-4" />
-            <span>List Farm Produce</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Search & Category Filter Controls */}
-      <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
-        <div className="flex flex-col md:flex-row items-center gap-3">
-          {/* Search Input */}
-          <div className="relative flex-1 w-full">
-            <Search className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search seeds, fertilizers, pesticides, equipment, or farm produce..."
-              className="w-full bg-[#F8FAF6] hover:bg-white focus:bg-white border border-slate-200 focus:border-[#15803D] rounded-lg pl-10 pr-8 py-2 text-sm text-[#1F2937] placeholder-slate-400 focus:outline-none transition-colors"
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-
-          {/* View Toggle */}
-          <div className="flex items-center gap-1 p-1 bg-[#F8FAF6] border border-slate-200 rounded-lg shrink-0 self-end md:self-auto">
-            <button
-              onClick={() => setViewMode('split')}
-              className={`px-3 py-1.5 rounded text-xs font-medium ${
-                viewMode === 'split' ? 'bg-white text-[#15803D] font-bold shadow-xs' : 'text-slate-600'
-              }`}
-              title="Split View"
-            >
-              Split View
-            </button>
-            <button
-              onClick={() => setViewMode('products')}
-              className={`px-3 py-1.5 rounded text-xs font-medium ${
-                viewMode === 'products' ? 'bg-white text-[#15803D] font-bold shadow-xs' : 'text-slate-600'
-              }`}
-              title="Products Only"
-            >
-              Listings Only
-            </button>
-            <button
-              onClick={() => setViewMode('map')}
-              className={`px-3 py-1.5 rounded text-xs font-medium ${
-                viewMode === 'map' ? 'bg-white text-[#15803D] font-bold shadow-xs' : 'text-slate-600'
-              }`}
-              title="Map Only"
-            >
-              Seller Map Only
-            </button>
-          </div>
-        </div>
-
-        {/* Category Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              onClick={() => setSelectedCategory(cat)}
-              className={`px-3 py-1 rounded-md text-xs whitespace-nowrap transition-colors ${
-                selectedCategory === cat
-                  ? 'bg-[#15803D] text-white font-medium'
-                  : 'bg-[#F8FAF6] text-[#64748B] hover:text-[#1F2937] border border-slate-200'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Main Grid: Listings + Map */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Map Column */}
-        {(viewMode === 'split' || viewMode === 'map') && (
-          <div
-            className={`${
-              viewMode === 'map' ? 'lg:col-span-12' : 'lg:col-span-6'
-            } sticky top-20`}
-          >
-            <div className="bg-white rounded-xl border border-slate-200 p-4">
-              <div className="flex items-center justify-between mb-3 text-xs text-[#64748B]">
-                <div className="flex items-center gap-2">
-                  <span className="font-semibold text-[#1F2937]">Agricultural Seller & Depot Map</span>
-                  {selectedShopId && (
-                    <button
-                      onClick={() => setSelectedShopId(null)}
-                      className="text-xs text-[#15803D] hover:underline"
-                    >
-                      (Clear Filter)
-                    </button>
-                  )}
-                </div>
-                <span>{filteredShops.length} Locations Marked</span>
-              </div>
-
-              <LeafletMap
-                center={mapCenter}
-                zoom={activeShop ? 14 : 11}
-                markers={mapMarkers}
-                selectedId={selectedShopId}
-                onSelectMarker={(shop) => {
-                  if (shop.id !== 'user-pin') {
-                    setSelectedShopId(shop.id);
-                  }
-                }}
-                height={viewMode === 'map' ? '540px' : '480px'}
-              />
-
-              <div className="mt-3 flex flex-wrap items-center justify-between text-xs text-[#64748B] gap-2 pt-2 border-t border-slate-100">
-                <div className="flex items-center gap-3">
-                  <span className="flex items-center gap-1">
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#2563EB]" /> You
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#15803D]" /> Seeds
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#2563EB]" /> Fertilizer
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#059669]" /> Bio-Inputs
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#D97706]" /> Farm Gate
-                  </span>
-                </div>
-                <span>Distances computed from your coordinates</span>
-              </div>
+      {/* =====================================================================
+          1. HEADER BANNER & MODE SWITCHER
+          ===================================================================== */}
+      <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div>
+            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800 bg-emerald-100/70 px-3 py-1 rounded-full mb-2">
+              <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
+              <span>Location-Based Agricultural Selling & Profit Platform</span>
             </div>
+            <h1 className="text-2xl sm:text-3xl font-black text-[#14532D] tracking-tight">
+              AgriSphere Marketplace
+            </h1>
+            <p className="text-xs sm:text-sm text-gray-500 mt-1 max-w-2xl leading-relaxed">
+              Discover verified nearby wholesale shops, local markets, and APMC traders offering the{' '}
+              <strong className="text-emerald-800 font-bold">most profitable selling price</strong> for your harvest.
+            </p>
           </div>
-        )}
 
-        {/* Listings Column */}
-        {(viewMode === 'split' || viewMode === 'products') && (
-          <div
-            className={`${
-              viewMode === 'products' ? 'lg:col-span-12' : 'lg:col-span-6'
-            } space-y-4`}
-          >
-            <div className="flex items-center justify-between text-xs text-[#64748B] px-1">
-              <span className="font-semibold text-[#1F2937]">
-                Available Agricultural Listings ({filteredProducts.length})
-              </span>
-              <span>Direct Sellers & Cooperative Hubs</span>
+          {/* Top Actions: Location Pill & Action Buttons */}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {/* Active Location Indicator */}
+            <div className="flex items-center gap-1.5 bg-gray-50 border border-slate-200 rounded-2xl px-3 py-2 text-xs text-gray-800 shadow-2xs">
+              <MapPin className="w-3.5 h-3.5 text-emerald-700" />
+              <span className="font-bold truncate max-w-[180px]">{formattedName}</span>
             </div>
 
-            <div className="space-y-3.5">
-              {filteredProducts.map((prod) => (
-                <div
-                  key={prod.id}
-                  onClick={() => setSelectedProduct(prod)}
-                  className="group bg-white rounded-xl border border-slate-200 p-4.5 hover:border-[#15803D] cursor-pointer transition-all shadow-2xs flex flex-col justify-between"
+            {/* My Selling Enquiries Trigger */}
+            <button
+              onClick={() => setShowEnquiriesModal(true)}
+              className="relative flex items-center gap-1.5 px-3 py-2 bg-emerald-50 border border-emerald-200 text-emerald-800 hover:bg-emerald-100 rounded-2xl text-xs font-bold transition shadow-xs"
+              title="Track submitted crop selling enquiries"
+            >
+              <FileText className="w-4 h-4 text-emerald-700" />
+              <span>Selling Enquiries</span>
+              {sellingEnquiryCount > 0 && (
+                <span className="bg-emerald-700 text-white text-[10px] font-black w-4 h-4 rounded-full flex items-center justify-center -ml-0.5">
+                  {sellingEnquiryCount}
+                </span>
+              )}
+            </button>
+
+            {/* Cart Drawer Trigger (Input Store) */}
+            <button
+              onClick={openCart}
+              className="relative flex items-center gap-1.5 px-3 py-2 bg-gray-50 border border-slate-200 text-gray-700 hover:bg-gray-100 rounded-2xl text-xs font-bold transition shadow-2xs"
+              title="Shopping Cart"
+            >
+              <ShoppingBag className="w-4 h-4 text-gray-600" />
+              <span className="hidden sm:inline">Input Cart</span>
+              {totalItemCount > 0 && (
+                <span className="bg-emerald-700 text-white text-[10px] font-black w-4 h-4 rounded-full flex items-center justify-center -ml-0.5">
+                  {totalItemCount}
+                </span>
+              )}
+            </button>
+
+            {/* User Account / Sign In */}
+            {isAuthenticated ? (
+              <div className="flex items-center gap-1.5">
+                <button
+                  onClick={() => setShowBuyerDashboard(true)}
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-gray-800 transition shadow-2xs"
                 >
-                  <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <span className="inline-block text-[10px] font-bold uppercase tracking-wider text-[#15803D] bg-[#DCFCE7] px-2 py-0.5 rounded">
-                          {prod.category}
-                        </span>
-                        <h3 className="text-sm font-bold text-[#1F2937] group-hover:text-[#15803D] transition-colors mt-1">
-                          {prod.title}
-                        </h3>
-                      </div>
-
-                      <div className="text-right shrink-0">
-                        <span className="text-base font-black text-[#14532D]">{prod.price}</span>
-                        <span className="text-[10px] text-slate-500 block">{prod.unit}</span>
-                      </div>
-                    </div>
-
-                    <p className="text-xs text-[#64748B] mt-2 line-clamp-2">{prod.description}</p>
-                  </div>
-
-                  <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-[#64748B]">
-                    <div className="flex items-center gap-2">
-                      <Store className="w-3.5 h-3.5 text-slate-400" />
-                      <span className="font-medium text-slate-700">{prod.seller}</span>
-                      <span className="text-slate-400">•</span>
-                      <span className="text-slate-500">{prod.location}</span>
-                    </div>
-
-                    {prod.shopId && (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleLocateSellerOnMap(prod.shopId);
-                        }}
-                        className="text-xs font-semibold text-[#15803D] hover:underline inline-flex items-center gap-1"
-                      >
-                        <MapPin className="w-3 h-3" />
-                        Locate
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {filteredProducts.length === 0 && (
-              <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-[#64748B]">
-                <Package className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                <p className="text-sm font-semibold text-[#1F2937]">No listings found</p>
-                <p className="text-xs text-slate-400 mt-1">
-                  Try clearing your search query or click &quot;List Farm Produce&quot; to post a new listing.
-                </p>
+                  <User className="w-3.5 h-3.5 text-emerald-700" />
+                  <span className="truncate max-w-[100px]">{user.full_name}</span>
+                </button>
+                {isSeller && (
+                  <button
+                    onClick={() => setShowSellerDashboard(true)}
+                    className="flex items-center gap-1 px-2.5 py-2 rounded-2xl bg-emerald-700 text-white hover:bg-emerald-800 text-xs font-bold transition shadow-xs"
+                    title="Seller Dashboard"
+                  >
+                    <Package className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Seller</span>
+                  </button>
+                )}
+                {user.role === 'admin' && (
+                  <button
+                    onClick={() => setShowAdminModal(true)}
+                    className="flex items-center gap-1 px-2.5 py-2 rounded-2xl bg-purple-700 text-white hover:bg-purple-800 text-xs font-bold transition shadow-xs"
+                    title="Admin"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
+            ) : (
+              <button
+                onClick={() => openAuthModal('login')}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-gray-800 transition"
+              >
+                <User className="w-3.5 h-3.5 text-emerald-700" />
+                <span>Sign In</span>
+              </button>
             )}
           </div>
-        )}
+        </div>
+
+        {/* Primary Tab Navigation: Sell Harvest vs Buy Inputs */}
+        <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 p-1.5 bg-gray-100/80 rounded-2xl border border-slate-200">
+            <button
+              onClick={() => setActiveTab('sell')}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all ${
+                activeTab === 'sell'
+                  ? 'bg-emerald-700 text-white shadow-sm'
+                  : 'text-gray-600 hover:text-gray-900 hover:bg-white/60'
+              }`}
+            >
+              <TrendingUp className="w-4 h-4" />
+              <span>Sell Your Harvest (Profit Maximizer)</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('buy')}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all ${
+                activeTab === 'buy'
+                  ? 'bg-white text-emerald-900 shadow-sm border border-slate-200'
+                  : 'text-gray-600 hover:text-gray-900 hover:bg-white/60'
+              }`}
+            >
+              <Store className="w-4 h-4" />
+              <span>Buy Farm Inputs & Seeds</span>
+            </button>
+          </div>
+
+          <div className="text-xs text-gray-500 font-medium">
+            {activeTab === 'sell' ? (
+              <span className="flex items-center gap-1.5 text-emerald-800 font-bold bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-100">
+                <Scale className="w-3.5 h-3.5 text-emerald-700" />
+                Deducting genuine transport & loading charges for True Net Profit
+              </span>
+            ) : (
+              <span>Certified seeds, fertilizers, sprayers & equipment store</span>
+            )}
+          </div>
+        </div>
       </div>
 
-      {/* Listing Detail Modal */}
-      {selectedProduct && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          onClick={() => setSelectedProduct(null)}
-        >
-          <div
-            className="w-full max-w-lg rounded-xl bg-white p-6 border border-slate-200 shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between pb-3 border-b border-slate-100">
+      {/* =====================================================================
+          2. ACTIVE VIEW: TAB 1: SELL HARVEST & MAXIMIZE PROFIT
+          ===================================================================== */}
+      {activeTab === 'sell' && (
+        <div className="space-y-6">
+          {/* Farmer Input Dashboard Card */}
+          <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-slate-100">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#15803D]">
-                  {selectedProduct.category}
-                </span>
-                <h2 className="text-lg font-bold text-[#1F2937] mt-0.5">{selectedProduct.title}</h2>
-              </div>
-              <button
-                onClick={() => setSelectedProduct(null)}
-                className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="mt-4 space-y-3.5 text-xs">
-              <div className="p-3.5 rounded-lg bg-[#DCFCE7] flex items-center justify-between">
-                <div>
-                  <span className="text-[10px] text-emerald-800 uppercase font-semibold">Listed Price</span>
-                  <p className="text-xl font-black text-[#14532D]">{selectedProduct.price}</p>
-                </div>
-                <span className="text-xs font-semibold text-emerald-900 bg-white/70 px-2.5 py-1 rounded">
-                  {selectedProduct.unit}
-                </span>
-              </div>
-
-              <div>
-                <span className="font-bold text-[#1F2937] block mb-1">Product Description</span>
-                <p className="text-[#64748B] leading-relaxed bg-[#F8FAF6] p-3 rounded-lg border border-slate-200">
-                  {selectedProduct.description}
+                <h2 className="text-base sm:text-lg font-black text-gray-900">
+                  Farmer Harvest Details & Selling Parameters
+                </h2>
+                <p className="text-xs text-gray-500">
+                  Select what you want to sell, enter your quantity, and compare nearby buyers' net payouts.
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 text-slate-700">
-                <div className="p-2.5 bg-[#F8FAF6] rounded-lg border border-slate-200">
-                  <span className="text-[10px] text-slate-400 block font-medium">Seller / Depot</span>
-                  <span className="font-bold text-[#1F2937]">{selectedProduct.seller}</span>
-                </div>
-                <div className="p-2.5 bg-[#F8FAF6] rounded-lg border border-slate-200">
-                  <span className="text-[10px] text-slate-400 block font-medium">Location</span>
-                  <span className="font-bold text-[#1F2937]">{selectedProduct.location}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between">
+              {/* Expense Customizer Button */}
               <button
-                onClick={() => setSelectedProduct(null)}
-                className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                type="button"
+                onClick={() => setShowProfitCalculator(true)}
+                className="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-900 text-xs font-bold transition shrink-0"
               >
-                Close
-              </button>
-
-              <a
-                href={`tel:${selectedProduct.contact.replace(/\s+/g, '')}`}
-                className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-[#15803D] text-white text-xs font-bold hover:bg-[#14532D] transition-colors shadow-xs"
-              >
-                <Phone className="w-3.5 h-3.5" />
-                <span>Call Seller: {selectedProduct.contact}</span>
-              </a>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Post a Listing Modal */}
-      {showListingModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          onClick={() => setShowListingModal(false)}
-        >
-          <div
-            className="w-full max-w-lg rounded-xl bg-white p-6 border border-slate-200 shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between pb-3 border-b border-slate-100">
-              <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#15803D]">
-                  Post to AgriSphere Marketplace
-                </span>
-                <h2 className="text-lg font-bold text-[#1F2937] mt-0.5">List Agricultural Produce or Supply</h2>
-              </div>
-              <button
-                onClick={() => setShowListingModal(false)}
-                className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100"
-              >
-                <X className="w-5 h-5" />
+                <Sliders className="w-4 h-4 text-emerald-700" />
+                <span>Customize Transport (₹{transportSettings.baseFare} base + ₹{transportSettings.ratePerKm}/km)</span>
               </button>
             </div>
 
-            <form onSubmit={handleAddListing} className="mt-4 space-y-3.5 text-xs">
-              <div>
-                <label className="block font-semibold text-[#1F2937] mb-1">Product Title</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Cleaned Hybrid Maize (Lot of 50 Quintals)"
-                  value={newListing.title}
-                  onChange={(e) => setNewListing({ ...newListing, title: e.target.value })}
-                  className="w-full rounded-lg border border-slate-200 bg-[#F8FAF6] px-3 py-2 text-sm text-[#1F2937] outline-none focus:border-[#15803D]"
-                />
+            {/* Popular Crop Quick Chips */}
+            <div className="space-y-1.5">
+              <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider block">
+                Quick Select Harvest Produce:
+              </label>
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+                {POPULAR_CROPS.map((crop) => {
+                  const isSelected = sellingCrop.toLowerCase() === crop.name.toLowerCase();
+                  return (
+                    <button
+                      key={crop.name}
+                      onClick={() => {
+                        setSellingCrop(crop.name);
+                        setSellingCategory(crop.category);
+                      }}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition ${
+                        isSelected
+                          ? 'bg-emerald-700 text-white shadow-xs'
+                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                      }`}
+                    >
+                      {crop.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Inputs Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5 pt-1">
+              {/* Crop Search / Selector */}
+              <div className="lg:col-span-3 space-y-1">
+                <label className="text-[11px] font-bold text-gray-700 block">Product / Crop Name</label>
+                <div className="relative">
+                  <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={sellingCrop}
+                    onChange={(e) => setSellingCrop(e.target.value)}
+                    placeholder="e.g. Tomato, Onion, Cotton..."
+                    className="w-full pl-9 pr-3 py-2.5 bg-gray-50 border border-gray-200 rounded-2xl text-xs font-bold text-gray-900 focus:bg-white focus:border-emerald-600 outline-none"
+                  />
+                </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-[#1F2937] mb-1">Category</label>
-                  <select
-                    value={newListing.category}
-                    onChange={(e) => setNewListing({ ...newListing, category: e.target.value })}
-                    className="w-full rounded-lg border border-slate-200 bg-[#F8FAF6] px-3 py-2 text-xs text-[#1F2937] outline-none focus:border-[#15803D]"
-                  >
-                    {categories.filter((c) => c !== 'All').map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
+              {/* Category */}
+              <div className="lg:col-span-2 space-y-1">
+                <label className="text-[11px] font-bold text-gray-700 block">Crop Category</label>
+                <select
+                  value={sellingCategory}
+                  onChange={(e) => setSellingCategory(e.target.value)}
+                  className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-2xl text-xs font-bold text-gray-800 focus:bg-white focus:border-emerald-600 outline-none"
+                >
+                  {CROP_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Quantity & Unit Toggle */}
+              <div className="lg:col-span-3 space-y-1">
+                <label className="text-[11px] font-bold text-gray-700 block">Harvest Quantity & Unit</label>
+                <div className="flex items-center gap-1">
+                  <input
+                    type="number"
+                    min="1"
+                    value={sellingQuantity}
+                    onChange={(e) => setSellingQuantity(Math.max(1, Number(e.target.value) || 0))}
+                    className="flex-1 px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-2xl text-xs font-black text-gray-900 focus:bg-white focus:border-emerald-600 outline-none"
+                  />
+                  <div className="flex p-1 bg-gray-100 rounded-2xl border border-gray-200 shrink-0">
+                    {['kg', 'quintal', 'ton'].map((u) => (
+                      <button
+                        key={u}
+                        type="button"
+                        onClick={() => setSellingUnit(u)}
+                        className={`px-2 py-1 rounded-xl text-[10px] font-black uppercase transition ${
+                          sellingUnit === u ? 'bg-emerald-700 text-white shadow-2xs' : 'text-gray-600 hover:text-gray-900'
+                        }`}
+                      >
+                        {u === 'quintal' ? 'Qtl' : u}
+                      </button>
                     ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Quality Grade */}
+              <div className="lg:col-span-2 space-y-1">
+                <label className="text-[11px] font-bold text-gray-700 block">Quality / Grade</label>
+                <select
+                  value={sellingQualityGrade}
+                  onChange={(e) => setSellingQualityGrade(e.target.value)}
+                  className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-2xl text-xs font-bold text-gray-800 focus:bg-white focus:border-emerald-600 outline-none"
+                >
+                  <option value="Grade A">Grade A (Premium)</option>
+                  <option value="Grade B">Grade B (Standard)</option>
+                  <option value="Grade C">Grade C (Local)</option>
+                  <option value="FAQ">FAQ (Fair Average Quality)</option>
+                </select>
+              </div>
+
+              {/* Min Expected Selling Price */}
+              <div className="lg:col-span-2 space-y-1">
+                <label className="text-[11px] font-bold text-gray-700 block">Min. Target (₹/kg)</label>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 font-bold">₹</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    value={sellingExpectedPrice}
+                    onChange={(e) => setSellingExpectedPrice(e.target.value)}
+                    placeholder="Optional"
+                    className="w-full pl-7 pr-3 py-2.5 bg-gray-50 border border-gray-200 rounded-2xl text-xs font-bold text-gray-900 focus:bg-white focus:border-emerald-600 outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Row 2: Location & Distance Filters */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 text-xs">
+              <div className="flex flex-wrap items-center gap-3">
+                {/* Distance Radius */}
+                <div className="flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-emerald-700" />
+                  <span className="text-gray-500 font-semibold">Search Distance:</span>
+                  <select
+                    value={sellingRadiusFilter}
+                    onChange={(e) => setSellingRadiusFilter(e.target.value)}
+                    className="px-2.5 py-1.5 bg-gray-50 border border-gray-200 rounded-xl font-bold text-gray-800 outline-none focus:border-emerald-600"
+                  >
+                    <option value="all">Any Distance</option>
+                    <option value="5">Within 5 km</option>
+                    <option value="10">Within 10 km</option>
+                    <option value="25">Within 25 km</option>
+                    <option value="50">Within 50 km</option>
                   </select>
                 </div>
 
-                <div>
-                  <label className="block font-semibold text-[#1F2937] mb-1">Price</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. ₹2,300"
-                    value={newListing.price}
-                    onChange={(e) => setNewListing({ ...newListing, price: e.target.value })}
-                    className="w-full rounded-lg border border-slate-200 bg-[#F8FAF6] px-3 py-2 text-xs text-[#1F2937] outline-none focus:border-[#15803D]"
-                  />
+                {/* Sort By Filter */}
+                <div className="flex items-center gap-1.5">
+                  <ArrowUpDown className="w-3.5 h-3.5 text-emerald-700" />
+                  <span className="text-gray-500 font-semibold">Rank By:</span>
+                  <select
+                    value={sellingSortBy}
+                    onChange={(e) => setSellingSortBy(e.target.value)}
+                    className="px-2.5 py-1.5 bg-gray-50 border border-gray-200 rounded-xl font-bold text-gray-800 outline-none focus:border-emerald-600"
+                  >
+                    <option value="net_profit">Highest Estimated Net Profit (Recommended)</option>
+                    <option value="price">Highest Gross Buying Price</option>
+                    <option value="distance">Shortest Distance (Nearest)</option>
+                    <option value="gross_revenue">Highest Total Revenue</option>
+                  </select>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-[#1F2937] mb-1">Unit</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. per quintal / per bag"
-                    value={newListing.unit}
-                    onChange={(e) => setNewListing({ ...newListing, unit: e.target.value })}
-                    className="w-full rounded-lg border border-slate-200 bg-[#F8FAF6] px-3 py-2 text-xs text-[#1F2937] outline-none focus:border-[#15803D]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-[#1F2937] mb-1">Available Quantity</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 50 Quintals lot"
-                    value={newListing.stock}
-                    onChange={(e) => setNewListing({ ...newListing, stock: e.target.value })}
-                    className="w-full rounded-lg border border-slate-200 bg-[#F8FAF6] px-3 py-2 text-xs text-[#1F2937] outline-none focus:border-[#15803D]"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-[#1F2937] mb-1">Seller / Farm Name</label>
-                  <input
-                    type="text"
-                    value={newListing.seller}
-                    onChange={(e) => setNewListing({ ...newListing, seller: e.target.value })}
-                    className="w-full rounded-lg border border-slate-200 bg-[#F8FAF6] px-3 py-2 text-xs text-[#1F2937] outline-none focus:border-[#15803D]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-[#1F2937] mb-1">Location</label>
-                  <input
-                    type="text"
-                    value={newListing.location}
-                    onChange={(e) => setNewListing({ ...newListing, location: e.target.value })}
-                    className="w-full rounded-lg border border-slate-200 bg-[#F8FAF6] px-3 py-2 text-xs text-[#1F2937] outline-none focus:border-[#15803D]"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-[#1F2937] mb-1">Contact Phone</label>
-                <input
-                  type="text"
-                  value={newListing.contact}
-                  onChange={(e) => setNewListing({ ...newListing, contact: e.target.value })}
-                  className="w-full rounded-lg border border-slate-200 bg-[#F8FAF6] px-3 py-2 text-xs text-[#1F2937] outline-none focus:border-[#15803D]"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold text-[#1F2937] mb-1">Description & Quality Notes</label>
-                <textarea
-                  rows="3"
-                  placeholder="Detail crop quality, moisture level, packaging, or pickup instructions..."
-                  value={newListing.description}
-                  onChange={(e) => setNewListing({ ...newListing, description: e.target.value })}
-                  className="w-full rounded-lg border border-slate-200 bg-[#F8FAF6] px-3 py-2 text-xs text-[#1F2937] outline-none focus:border-[#15803D]"
-                />
-              </div>
-
-              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+              {/* View Mode Toggle */}
+              <div className="flex items-center gap-1 p-1 bg-gray-100 rounded-xl border border-gray-200">
                 <button
                   type="button"
-                  onClick={() => setShowListingModal(false)}
-                  className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                  onClick={() => setViewMode('split')}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
+                    viewMode === 'split' ? 'bg-white text-emerald-800 font-bold shadow-xs' : 'text-gray-600'
+                  }`}
                 >
-                  Cancel
+                  Split View
                 </button>
-
                 <button
-                  type="submit"
-                  className="px-5 py-2 rounded-lg bg-[#15803D] text-white text-xs font-bold hover:bg-[#14532D] transition-colors shadow-xs"
+                  type="button"
+                  onClick={() => setViewMode('products')}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
+                    viewMode === 'products' ? 'bg-white text-emerald-800 font-bold shadow-xs' : 'text-gray-600'
+                  }`}
                 >
-                  Publish Listing
+                  Buyer Cards ({discoveryData.buyers.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('map')}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
+                    viewMode === 'map' ? 'bg-white text-emerald-800 font-bold shadow-xs' : 'text-gray-600'
+                  }`}
+                >
+                  Map View
                 </button>
               </div>
-            </form>
+            </div>
+          </div>
+
+          {/* =================================================================
+              SPOTLIGHT: BEST NET PROFIT RECOMMENDATION BANNER
+              ================================================================= */}
+          {discoveryData.recommendation && discoveryData.recommendation.bestBuyerName && (
+            <div className="bg-gradient-to-r from-emerald-900 via-green-950 to-emerald-950 text-white rounded-3xl p-5 sm:p-6 shadow-md border border-emerald-800/60 space-y-3 relative overflow-hidden">
+              <div className="absolute right-0 top-0 translate-x-8 -translate-y-8 w-48 h-48 rounded-full bg-emerald-500/10 blur-2xl pointer-events-none" />
+              
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-2xl bg-amber-400 text-amber-950 flex items-center justify-center font-black shadow-xs shrink-0">
+                    <Award className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-black uppercase tracking-wider text-emerald-300 block">
+                      AgriSphere True-Profit Engine Recommendation
+                    </span>
+                    <h3 className="text-base sm:text-lg font-black text-white">
+                      Recommended Best Option: {discoveryData.recommendation.bestBuyerName}
+                    </h3>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 self-start sm:self-auto">
+                  <div className="bg-white/10 backdrop-blur-sm border border-white/20 rounded-2xl px-3.5 py-1.5 text-right">
+                    <span className="text-[10px] text-emerald-200 block uppercase font-bold">Estimated Net Profit</span>
+                    <span className="text-lg font-black text-amber-300">
+                      ₹{discoveryData.recommendation.bestNetProfit?.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Dynamic Explanation */}
+              <p className="text-xs sm:text-sm text-emerald-100 leading-relaxed bg-black/20 p-3 rounded-2xl border border-white/10">
+                {discoveryData.recommendation.reason}
+              </p>
+            </div>
+          )}
+
+          {/* Sticky Side-by-Side Comparison Floating Pill if 2+ selected */}
+          {comparedBuyerIds.size >= 2 && (
+            <div className="sticky top-20 z-30 bg-emerald-800 text-white p-3 px-5 rounded-2xl shadow-xl flex items-center justify-between gap-3 animate-in slide-in-from-top-2 border border-emerald-600">
+              <div className="flex items-center gap-2.5 text-xs font-bold">
+                <Scale className="w-4 h-4 text-amber-300 shrink-0" />
+                <span>{comparedBuyerIds.size} Buyers Selected for Comparison</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setComparedBuyerIds(new Set())}
+                  className="px-2.5 py-1 text-xs text-emerald-200 hover:text-white"
+                >
+                  Clear Selection
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowComparisonModal(true)}
+                  className="px-4 py-1.5 bg-amber-400 hover:bg-amber-300 text-amber-950 font-black rounded-xl text-xs shadow-xs transition"
+                >
+                  View Side-by-Side Comparison →
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* =================================================================
+              MAIN CONTENT: BUYER CARDS & INTERACTIVE MAP
+              ================================================================= */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Left Column: Interactive Map */}
+            {(viewMode === 'split' || viewMode === 'map') && (
+              <div className={`${viewMode === 'map' ? 'lg:col-span-12' : 'lg:col-span-5'} sticky top-24`}>
+                <div className="bg-white rounded-3xl border border-slate-200 p-4 shadow-xs space-y-3">
+                  <div className="flex items-center justify-between text-xs text-gray-500">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-gray-900">Nearby Buyer & Mandi Map</span>
+                      {selectedBuyerId && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedBuyerId(null)}
+                          className="text-xs text-emerald-700 font-semibold hover:underline"
+                        >
+                          (View All)
+                        </button>
+                      )}
+                    </div>
+                    <span className="font-semibold text-emerald-700">
+                      {discoveryData.buyers.length} Verified Outposts
+                    </span>
+                  </div>
+
+                  <LeafletMap
+                    center={mapCenter}
+                    zoom={activeBuyer ? 13 : 10}
+                    markers={mapMarkers}
+                    selectedId={selectedBuyerId}
+                    onSelectMarker={(marker) => {
+                      if (marker.id !== 'user-pin') {
+                        setSelectedBuyerId(marker.id);
+                      }
+                    }}
+                    height={viewMode === 'map' ? '560px' : '480px'}
+                  />
+
+                  {/* Legend */}
+                  <div className="flex flex-wrap items-center justify-between text-[11px] text-gray-500 pt-2 border-t border-slate-100 gap-2">
+                    <div className="flex items-center gap-3">
+                      <span className="flex items-center gap-1 font-semibold">
+                        <span className="w-2.5 h-2.5 rounded-full bg-blue-600" /> Your Farm
+                      </span>
+                      <span className="flex items-center gap-1 font-semibold">
+                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-600" /> Best Profit Pick
+                      </span>
+                      <span className="flex items-center gap-1 font-semibold">
+                        <span className="w-2.5 h-2.5 rounded-full bg-amber-600" /> Verified Buyers
+                      </span>
+                    </div>
+                    <span>Haversine GPS Distances</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Right Column: Buyer Listings with Profit Breakdown */}
+            {(viewMode === 'split' || viewMode === 'products') && (
+              <div className={`${viewMode === 'products' ? 'lg:col-span-12' : 'lg:col-span-7'} space-y-4`}>
+                <div className="flex items-center justify-between text-xs text-gray-500 px-1">
+                  <span className="font-bold text-gray-900 text-sm">
+                    Verified Crop Buyers & Traders ({discoveryData.buyers.length})
+                  </span>
+                  <span>
+                    Calculated for: <strong className="text-gray-800">{sellingQuantity} {sellingUnit} {sellingCrop}</strong>
+                  </span>
+                </div>
+
+                {loadingBuyers ? (
+                  <div className="py-20 flex flex-col items-center justify-center text-emerald-800 space-y-2 bg-white rounded-3xl border border-slate-200">
+                    <Loader2 className="w-8 h-8 animate-spin" />
+                    <span className="text-xs font-semibold text-gray-500">
+                      Evaluating nearby buying rates and calculating net profits...
+                    </span>
+                  </div>
+                ) : !hasCoordinates ? (
+                  <div className="bg-white rounded-3xl border border-amber-200 bg-amber-50/50 p-10 text-center text-amber-900 space-y-2">
+                    <AlertCircle className="w-10 h-10 text-amber-600 mx-auto" />
+                    <h3 className="text-base font-bold">No registered field selected</h3>
+                    <p className="text-xs text-amber-800 max-w-md mx-auto leading-relaxed">
+                      Please select a registered agricultural field to discover verified nearby buyers, markets, and transport-adjusted profit estimates for your field&apos;s exact coordinates.
+                    </p>
+                  </div>
+                ) : discoveryData.buyers.length === 0 ? (
+                  <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center text-gray-500 space-y-3">
+                    <AlertCircle className="w-12 h-12 text-gray-300 mx-auto" />
+                    <h3 className="text-base font-bold text-gray-800">
+                      No verified buyers found in this radius for "{sellingCrop}"
+                    </h3>
+                    <p className="text-xs text-gray-500 max-w-md mx-auto leading-relaxed">
+                      No verified buyers or collection centres matched within this distance from {activeField?.field_name || formattedName}. Try expanding the search radius to{' '}
+                      <strong>25 km</strong>, <strong>50 km</strong>, or <strong>All Regions</strong>.
+                    </p>
+                    <div className="flex justify-center gap-2 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setSellingRadiusFilter('50')}
+                        className="px-4 py-2 bg-emerald-700 text-white rounded-xl text-xs font-bold hover:bg-emerald-800 shadow-xs"
+                      >
+                        Expand to 50 km Radius
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSellingCrop('Tomato');
+                          setSellingCategory('All');
+                          setSellingRadiusFilter('all');
+                        }}
+                        className="px-4 py-2 bg-gray-100 text-gray-700 rounded-xl text-xs font-bold hover:bg-gray-200"
+                      >
+                        Reset All Filters
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {discoveryData.buyers.map((b) => {
+                      const isBest = b.isBestNetProfit;
+                      const isChecked = comparedBuyerIds.has(b.id);
+                      const directionsUrl = `https://www.google.com/maps/dir/?api=1&origin=${userLat},${userLng}&destination=${b.latitude},${b.longitude}`;
+
+                      return (
+                        <div
+                          key={b.id}
+                          className={`bg-white rounded-3xl border transition-all p-5 space-y-4 shadow-xs relative ${
+                            isBest
+                              ? 'border-emerald-600 ring-1 ring-emerald-600'
+                              : 'border-slate-200 hover:border-emerald-300'
+                          }`}
+                        >
+                          {/* Top Badges & Selection Checkbox */}
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              {/* Compare Checkbox */}
+                              <label className="flex items-center gap-1.5 cursor-pointer text-xs font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 px-2.5 py-1 rounded-xl transition">
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  onChange={() => toggleCompareBuyer(b.id)}
+                                  className="rounded text-emerald-700 focus:ring-emerald-600"
+                                />
+                                <span>Compare</span>
+                              </label>
+
+                              {isBest && (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black bg-emerald-100 text-emerald-900 border border-emerald-300 shadow-2xs">
+                                  <Award className="w-3.5 h-3.5 text-emerald-700" />
+                                  HIGHEST NET PROFIT
+                                </span>
+                              )}
+                              {b.isHighestPrice && !isBest && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-900 border border-blue-200">
+                                  Highest Gross Unit Price
+                                </span>
+                              )}
+                              {b.isClosest && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-200">
+                                  Closest ({b.distanceKm} km)
+                                </span>
+                              )}
+                            </div>
+
+                            {/* Data Source Badge */}
+                            <span className="text-[10px] font-semibold text-gray-500 bg-gray-50 px-2 py-0.5 rounded-md border border-gray-100">
+                              {b.data_source === 'agmarknet_live' ? 'Agmarknet Reported Mandi' : 'Verified Registered Trader'}
+                            </span>
+                          </div>
+
+                          {/* Buyer Name & Location Row */}
+                          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                            <div className="space-y-1">
+                              <h3 className="text-base sm:text-lg font-black text-gray-900 hover:text-emerald-800 transition">
+                                {b.name}
+                              </h3>
+                              <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
+                                <span className="flex items-center gap-1 text-emerald-800 font-semibold">
+                                  <MapPin className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                                  <strong>{b.distanceKm ?? '--'} km away</strong>
+                                </span>
+                                <span>•</span>
+                                <span className="line-clamp-1">{b.address || `${b.district}, ${b.state}`}</span>
+                              </div>
+                              <div className="flex items-center gap-2 text-[11px] text-gray-500 pt-0.5">
+                                <span className="font-semibold text-gray-700">{b.category_label || b.buyer_type}</span>
+                                <span>•</span>
+                                <span>Min: <strong>{b.min_quantity} kg</strong></span>
+                                {b.max_quantity && <span>• Max: {b.max_quantity} kg</span>}
+                              </div>
+                            </div>
+
+                            {/* Price Banner */}
+                            <div className="text-left sm:text-right shrink-0 bg-emerald-50/70 p-3 rounded-2xl border border-emerald-100">
+                              <span className="text-[10px] font-bold text-gray-500 uppercase block">Buying Rate</span>
+                              <div className="text-xl font-black text-emerald-900">
+                                ₹{b.offered_price_per_kg}
+                                <span className="text-xs font-normal text-gray-500"> / kg</span>
+                              </div>
+                              <div className="text-[11px] text-emerald-800 font-semibold">
+                                (₹{b.offered_price_per_quintal} / qtl)
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* FINANCIAL PROFIT CALCULATION BOX (KEY REQUIREMENT) */}
+                          <div className="bg-gray-50/90 rounded-2xl p-4 border border-gray-200/80 space-y-3">
+                            <div className="flex items-center justify-between text-xs font-bold text-gray-700 border-b border-gray-200/70 pb-2">
+                              <span>Estimated Profit & Expense Breakdown</span>
+                              <span className="text-gray-400 font-normal">
+                                for {sellingQuantity} {sellingUnit} ({b.calculatedForQuantity?.quantityInKg} kg)
+                              </span>
+                            </div>
+
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                              {/* 1. Gross Revenue */}
+                              <div className="bg-white p-2.5 rounded-xl border border-gray-200/70">
+                                <span className="text-[10px] font-bold text-gray-400 uppercase block">Gross Revenue</span>
+                                <strong className="text-gray-900 text-sm">
+                                  ₹{b.financials?.grossRevenue?.toLocaleString('en-IN')}
+                                </strong>
+                              </div>
+
+                              {/* 2. Transport Cost */}
+                              <div className="bg-white p-2.5 rounded-xl border border-gray-200/70">
+                                <span className="text-[10px] font-bold text-red-600 uppercase block">Transport Cost</span>
+                                <strong className="text-red-700 text-sm">
+                                  -₹{b.financials?.expensesBreakdown?.transportCost?.toLocaleString('en-IN')}
+                                </strong>
+                                <span className="text-[9px] text-gray-400 block">{b.distanceKm} km transit</span>
+                              </div>
+
+                              {/* 3. Handling & Mandi */}
+                              <div className="bg-white p-2.5 rounded-xl border border-gray-200/70">
+                                <span className="text-[10px] font-bold text-red-600 uppercase block">Handling & Pack</span>
+                                <strong className="text-red-700 text-sm">
+                                  -₹{(
+                                    (b.financials?.expensesBreakdown?.loadingCost || 0) +
+                                    (b.financials?.expensesBreakdown?.packagingCost || 0) +
+                                    (b.financials?.expensesBreakdown?.otherCharges || 0)
+                                  ).toLocaleString('en-IN')}
+                                </strong>
+                                <span className="text-[9px] text-gray-400 block">Hamali + weighment</span>
+                              </div>
+
+                              {/* 4. NET PROFIT (HERO STAT) */}
+                              <div className="bg-emerald-100/90 p-2.5 rounded-xl border border-emerald-300">
+                                <span className="text-[10px] font-black text-emerald-900 uppercase block">
+                                  Estimated Net Profit
+                                </span>
+                                <strong className="text-emerald-950 text-base font-black">
+                                  ₹{b.financials?.netProfit?.toLocaleString('en-IN')}
+                                </strong>
+                                <span className="text-[10px] text-emerald-800 font-bold block">
+                                  Effective: ₹{b.financials?.effectiveNetPricePerKg}/kg
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Terms & CTA Actions */}
+                          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                            <div className="text-[11px] text-gray-500 space-y-0.5">
+                              <div>
+                                Payment: <strong className="text-gray-800">{b.payment_terms}</strong>
+                              </div>
+                              <div className="text-[10px] text-gray-400">
+                                Updated: {new Date(b.price_updated_at).toLocaleDateString('en-IN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                              </div>
+                            </div>
+
+                            {/* Action Buttons */}
+                            <div className="flex items-center gap-2 shrink-0">
+                              {/* Directions */}
+                              <a
+                                href={directionsUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-gray-200 hover:border-emerald-600 text-gray-700 hover:text-emerald-800 text-xs font-bold transition hover:bg-gray-50"
+                                title="Get Google Maps Driving Directions"
+                              >
+                                <Navigation className="w-3.5 h-3.5 text-emerald-700" />
+                                <span className="hidden sm:inline">Directions</span>
+                              </a>
+
+                              {/* Call Buyer */}
+                              {b.contact && (
+                                <a
+                                  href={`tel:${b.contact}`}
+                                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-bold transition shadow-2xs"
+                                >
+                                  <Phone className="w-3.5 h-3.5 text-emerald-700" />
+                                  <span>Call ({b.contact})</span>
+                                </a>
+                              )}
+
+                              {/* Submit Selling Enquiry */}
+                              <button
+                                type="button"
+                                onClick={() => setEnquiryBuyer(b)}
+                                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-black transition shadow-xs"
+                              >
+                                <Send className="w-3.5 h-3.5" />
+                                <span>Send Enquiry</span>
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
+
+      {/* =====================================================================
+          3. ACTIVE VIEW: TAB 2: BUY AGRICULTURAL INPUTS (PRESERVED STORE)
+          ===================================================================== */}
+      {activeTab === 'buy' && (
+        <div className="space-y-6">
+          {/* APMC Strip */}
+          <div className="bg-gradient-to-r from-emerald-900 to-green-950 text-white rounded-2xl p-3 px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-xs">
+            <div className="flex items-center gap-2.5">
+              <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span>
+                Certified seeds, fertilizers, and farm equipment from official Karnataka seed depots and verified suppliers.
+              </span>
+            </div>
+            <div className="flex items-center gap-3 shrink-0">
+              <a
+                href="https://www.enam.gov.in"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-emerald-300 hover:text-white font-bold flex items-center gap-1 underline underline-offset-2"
+              >
+                e-NAM Portal <ExternalLink className="w-3 h-3" />
+              </a>
+              <button
+                onClick={() => setShowSuggestShopModal(true)}
+                className="px-2.5 py-1 bg-white/10 hover:bg-white/20 text-emerald-200 hover:text-white rounded-lg transition text-[11px] font-semibold flex items-center gap-1"
+              >
+                <Store className="w-3 h-3" /> Suggest a Shop
+              </button>
+            </div>
+          </div>
+
+          {/* Search & Categories Bar */}
+          <div className="bg-white rounded-3xl border border-slate-200 p-4 space-y-3.5 shadow-xs">
+            <div className="flex flex-col lg:flex-row items-center gap-3">
+              <div className="relative flex-1 w-full">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search certified seeds, fertilizers, pesticides, sprayers, farm tools..."
+                  className="w-full bg-[#F8FAF6] hover:bg-white focus:bg-white border border-slate-200 focus:border-[#15803D] rounded-xl pl-10 pr-8 py-2.5 text-xs text-[#1F2937] placeholder-slate-400 focus:outline-none transition-colors"
+                />
+                {searchQuery && (
+                  <button
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5 w-full lg:w-auto shrink-0 text-xs">
+                <MapPin className="w-3.5 h-3.5 text-[#15803D]" />
+                <span className="text-gray-500 font-medium">Radius:</span>
+                <select
+                  value={radiusFilter}
+                  onChange={(e) => setRadiusFilter(e.target.value)}
+                  className="px-2.5 py-2 bg-[#F8FAF6] border border-slate-200 rounded-xl font-bold text-gray-800 outline-none focus:border-emerald-600"
+                >
+                  <option value="all">Any Distance</option>
+                  <option value="5">Within 5 km</option>
+                  <option value="10">Within 10 km</option>
+                  <option value="25">Within 25 km</option>
+                  <option value="50">Within 50 km</option>
+                </select>
+              </div>
+
+              <div className="flex items-center gap-1.5 w-full lg:w-auto shrink-0 text-xs">
+                <ArrowUpDown className="w-3.5 h-3.5 text-[#15803D]" />
+                <span className="text-gray-500 font-medium">Sort:</span>
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                  className="px-2.5 py-2 bg-[#F8FAF6] border border-slate-200 rounded-xl font-bold text-gray-800 outline-none focus:border-emerald-600"
+                >
+                  <option value="distance">Nearest to Me</option>
+                  <option value="price_asc">Price: Low to High</option>
+                  <option value="price_desc">Price: High to Low</option>
+                  <option value="rating">Highest Rated</option>
+                  <option value="newest">Newest Listings</option>
+                </select>
+              </div>
+
+              <label className="flex items-center gap-1.5 text-xs text-gray-700 cursor-pointer shrink-0">
+                <input
+                  type="checkbox"
+                  checked={inStockOnly}
+                  onChange={(e) => setInStockOnly(e.target.checked)}
+                  className="rounded text-emerald-600 focus:ring-emerald-500"
+                />
+                <span className="font-semibold">In Stock Only</span>
+              </label>
+
+              <button
+                onClick={() => {
+                  if (!isAuthenticated) openAuthModal('register', 'farmer');
+                  else if (!isSeller) openAuthModal('farmer');
+                  else {
+                    setEditingProduct(null);
+                    setShowAddProductModal(true);
+                  }
+                }}
+                className="flex items-center gap-1 px-3 py-2 rounded-xl bg-emerald-700 text-white hover:bg-emerald-800 text-xs font-bold transition shadow-xs shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>List Product</span>
+              </button>
+            </div>
+
+            {/* Standard Categories Bar */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+              {PRODUCT_CATEGORIES.map((cat) => (
+                <button
+                  key={cat}
+                  onClick={() => setSelectedCategory(cat)}
+                  className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition font-medium ${
+                    selectedCategory === cat
+                      ? 'bg-[#15803D] text-white font-bold shadow-xs'
+                      : 'bg-[#F8FAF6] text-[#64748B] hover:text-[#1F2937] hover:bg-slate-100 border border-slate-200'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Product Grid */}
+          <div className="space-y-4">
+            <div className="flex items-center justify-between text-xs text-gray-500 px-1">
+              <span className="font-bold text-gray-900 text-sm">
+                Agricultural Input Products ({products.length})
+              </span>
+              <span>{radiusFilter === 'all' ? 'All Karnataka' : `Within ${radiusFilter} km radius`}</span>
+            </div>
+
+            {loadingStore ? (
+              <div className="py-20 flex flex-col items-center justify-center text-emerald-800 space-y-2 bg-white rounded-3xl border border-slate-200">
+                <Loader2 className="w-8 h-8 animate-spin" />
+                <span className="text-xs font-semibold text-gray-500">Loading inputs store...</span>
+              </div>
+            ) : products.length === 0 ? (
+              <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center text-gray-500 space-y-3">
+                <Package className="w-12 h-12 text-slate-300 mx-auto" />
+                <h3 className="text-base font-bold text-gray-800">No agricultural input products found</h3>
+                <p className="text-xs text-gray-500 max-w-sm mx-auto">
+                  Try clearing the search query or adjusting category filters.
+                </p>
+                <button
+                  onClick={() => {
+                    setSearchQuery('');
+                    setSelectedCategory('All');
+                    setRadiusFilter('all');
+                  }}
+                  className="px-4 py-2 bg-emerald-700 text-white rounded-xl text-xs font-bold hover:bg-emerald-800"
+                >
+                  Clear Filters
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {products.map((p) => {
+                  const isOutOfStock = p.available_quantity <= 0;
+                  return (
+                    <div
+                      key={p.id}
+                      onClick={() => setSelectedProduct(p)}
+                      className="group bg-white rounded-2xl border border-slate-200 p-4 hover:border-emerald-600 hover:shadow-md cursor-pointer transition-all flex flex-col justify-between text-xs space-y-3"
+                    >
+                      <div className="space-y-2.5">
+                        <div className="relative aspect-video rounded-xl overflow-hidden bg-gray-50 border border-gray-100">
+                          <img
+                            src={p.image_url || p.images?.[0] || 'https://images.unsplash.com/photo-1610348725531-843dff563e2c?auto=format&fit=crop&w=400&q=80'}
+                            alt={p.title}
+                            className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                          />
+                          {p.distanceKm != null && (
+                            <div className="absolute top-2 left-2 bg-black/70 backdrop-blur-sm text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
+                              <MapPin className="w-3 h-3 text-emerald-400" />
+                              {p.distanceKm} km
+                            </div>
+                          )}
+                          {p.is_verified_seller && (
+                            <div className="absolute top-2 right-2 bg-emerald-700/90 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
+                              <CheckCircle2 className="w-3 h-3 text-emerald-200" />
+                              Verified
+                            </div>
+                          )}
+                        </div>
+
+                        <div>
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
+                              {p.category_name}
+                            </span>
+                            <div className="flex items-center gap-0.5 text-amber-500 font-bold text-[11px]">
+                              <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                              <span>{p.rating_avg || 5.0}</span>
+                            </div>
+                          </div>
+                          <h3 className="font-bold text-gray-900 text-sm mt-1 group-hover:text-emerald-700 transition line-clamp-1">
+                            {p.title}
+                          </h3>
+                        </div>
+
+                        <p className="text-gray-500 line-clamp-2 text-[11px] leading-relaxed">{p.description}</p>
+                      </div>
+
+                      <div className="pt-2 border-t border-gray-100 space-y-2">
+                        <div className="flex items-baseline justify-between">
+                          <div>
+                            <span className="text-base font-black text-emerald-800">₹{p.price}</span>
+                            <span className="text-[11px] text-gray-500"> / {p.unit}</span>
+                          </div>
+                          <span className={`text-[10px] font-semibold ${isOutOfStock ? 'text-red-600' : 'text-gray-500'}`}>
+                            {isOutOfStock ? 'Out of stock' : `${p.available_quantity} ${p.unit} left`}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-between text-gray-500 text-[11px]">
+                          <span className="truncate max-w-[150px] font-medium text-gray-700">{p.seller_name}</span>
+                          <span className="text-emerald-700 font-bold group-hover:translate-x-0.5 transition flex items-center gap-0.5">
+                            View Details <ChevronRight className="w-3.5 h-3.5" />
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          4. MODALS CONTAINER (PRESERVED STORE MODALS + NEW SELLING MODALS)
+          ===================================================================== */}
+      {/* Existing Input Store Modals */}
+      <CartDrawer />
+
+      <CheckoutModal
+        onOrderPlaced={() => {
+          loadMarketplaceData();
+          setShowBuyerDashboard(true);
+        }}
+        onViewOrders={() => setShowBuyerDashboard(true)}
+      />
+
+      <ProductDetailModal
+        product={selectedProduct}
+        isOpen={Boolean(selectedProduct)}
+        onClose={() => setSelectedProduct(null)}
+      />
+
+      <AddProductModal
+        isOpen={showAddProductModal}
+        productToEdit={editingProduct}
+        onClose={() => {
+          setShowAddProductModal(false);
+          setEditingProduct(null);
+        }}
+        onProductCreated={() => {
+          loadMarketplaceData();
+          setEditingProduct(null);
+        }}
+      />
+
+      <SuggestShopModal
+        isOpen={showSuggestShopModal}
+        onClose={() => setShowSuggestShopModal(false)}
+        onShopSuggested={() => loadMarketplaceData()}
+      />
+
+      <SellerDashboardModal
+        isOpen={showSellerDashboard}
+        onClose={() => setShowSellerDashboard(false)}
+        onOpenAddProduct={() => {
+          setEditingProduct(null);
+          setShowAddProductModal(true);
+        }}
+        onEditProduct={(product) => {
+          setEditingProduct(product);
+          setShowAddProductModal(true);
+        }}
+      />
+
+      <BuyerDashboardModal
+        isOpen={showBuyerDashboard}
+        onClose={() => setShowBuyerDashboard(false)}
+        onOpenReview={(item, orderId) => {
+          setReviewModalData({ product: item, orderId });
+        }}
+      />
+
+      {reviewModalData && (
+        <ReviewModal
+          isOpen={Boolean(reviewModalData)}
+          onClose={() => setReviewModalData(null)}
+          product={reviewModalData.product}
+          orderId={reviewModalData.orderId}
+          onReviewSubmitted={() => loadMarketplaceData()}
+        />
+      )}
+
+      {showAdminModal && (
+        <AdminMarketplaceModal
+          isOpen={showAdminModal}
+          onClose={() => setShowAdminModal(false)}
+        />
+      )}
+
+      {/* New Farmer Selling Profit Modals */}
+      <ProfitCalculatorDrawer
+        isOpen={showProfitCalculator}
+        onClose={() => setShowProfitCalculator(false)}
+        transportSettings={transportSettings}
+        onChangeSettings={(newSettings) => setTransportSettings(newSettings)}
+        onResetDefaults={() =>
+          setTransportSettings({
+            baseFare: 120,
+            ratePerKm: 12,
+            loadingPerQuintal: 15,
+            packagingPerKg: 0.5,
+            otherCharges: 10,
+          })
+        }
+      />
+
+      <BuyerComparisonModal
+        isOpen={showComparisonModal}
+        onClose={() => setShowComparisonModal(false)}
+        buyers={comparedBuyersList.length > 0 ? comparedBuyersList : discoveryData.buyers.slice(0, 3)}
+        cropName={sellingCrop}
+        quantity={sellingQuantity}
+        unit={sellingUnit}
+        onSelectEnquiry={(buyer) => {
+          setEnquiryBuyer(buyer);
+        }}
+      />
+
+      <SellingEnquiryModal
+        isOpen={Boolean(enquiryBuyer)}
+        onClose={() => setEnquiryBuyer(null)}
+        buyer={enquiryBuyer}
+        cropName={sellingCrop}
+        quantity={sellingQuantity}
+        unit={sellingUnit}
+        qualityGrade={sellingQualityGrade}
+        user={user}
+        onSuccess={() => {
+          setSellingEnquiryCount((prev) => prev + 1);
+        }}
+      />
+
+      <FarmerEnquiriesModal
+        isOpen={showEnquiriesModal}
+        onClose={() => setShowEnquiriesModal(false)}
+        farmerId={user?.id}
+        user={user}
+      />
     </div>
   );
 };

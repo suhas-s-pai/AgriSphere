@@ -4,13 +4,13 @@ import {
   CloudSun,
   TrendingUp,
   Sprout,
-  Bell,
   ChevronRight,
   Sun,
   CloudRain,
   Cloud,
 } from 'lucide-react';
 import { useLocationContext } from '../../context/LocationContext.jsx';
+import { getCommodityPrices } from '../../services/marketService.js';
 
 const getWeatherIcon = (type) => {
   switch (type) {
@@ -27,33 +27,31 @@ const getWeatherIcon = (type) => {
 };
 
 const QuickOverviewCards = () => {
-  const { weatherData, status, displayName, city, district, isGlobal } = useLocationContext();
+  const {
+    activeField,
+    fields,
+    weatherData,
+    isWeatherLoading,
+    weatherError,
+    district,
+    state,
+  } = useLocationContext();
 
-  // Load user's registered farm crops from localStorage
-  const registeredCropsCount = React.useMemo(() => {
-    try {
-      const saved = localStorage.getItem('agrisphere_registered_farm_v1');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed.plots)) {
-          return `${parsed.plots.length} Crops`;
-        }
-      }
-    } catch {}
-    return '3 Crops';
-  }, []);
-
-  const marketLoc = isGlobal ? 'Regional' : (city || district || 'Local');
+  const localMarketPrice = getCommodityPrices({ state, district })[0] || null;
+  const fieldCropsCount = fields.filter((f) => Boolean(f.crop_name)).length;
 
   const weatherCard = {
     title: 'Weather',
-    value: status === 'denied' ? 'Unavailable' : weatherData?.temp || '26°C',
-    detail:
-      status === 'denied'
-        ? 'Permission denied'
-        : weatherData?.condition
-        ? `${weatherData.condition} (${displayName.split(',')[0].trim()})`
-        : 'Partly Cloudy',
+    value: isWeatherLoading
+      ? 'Loading...'
+      : weatherError
+      ? 'Unavailable'
+      : weatherData?.temp || '—',
+    detail: weatherError
+      ? 'Weather service temporarily unavailable'
+      : weatherData?.condition
+      ? `${weatherData.condition} (${activeField?.field_name || 'Active Field'})`
+      : 'Fetching field weather...',
     icon: getWeatherIcon(weatherData?.iconType),
     link: '/weather',
   };
@@ -62,29 +60,29 @@ const QuickOverviewCards = () => {
     weatherCard,
     {
       title: 'Market Prices',
-      value: '₹25 / kg',
-      detail: `Tomato (${marketLoc} APMC)`,
+      value: localMarketPrice?.perKg || 'No recent data',
+      detail: localMarketPrice
+        ? `${localMarketPrice.crop} · ${localMarketPrice.marketName}`
+        : 'No recent market data available for this location.',
       icon: TrendingUp,
       link: '/market-prices',
     },
     {
-      title: 'My Crops',
-      value: registeredCropsCount,
-      detail: 'Registered on farm',
+      title: 'My Fields & Crops',
+      value: `${fields.length} ${fields.length === 1 ? 'Field' : 'Fields'}`,
+      detail:
+        activeField?.crop_name
+          ? `Active crop: ${activeField.crop_name}`
+          : fieldCropsCount > 0
+          ? `${fieldCropsCount} registered crop${fieldCropsCount > 1 ? 's' : ''}`
+          : 'Manage your field crops',
       icon: Sprout,
       link: '/my-farm',
-    },
-    {
-      title: 'Farming Alerts',
-      value: '2 Alerts',
-      detail: 'Require your attention',
-      icon: Bell,
-      link: '/notifications',
     },
   ];
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
       {cards.map((card) => {
         const Icon = card.icon;
         return (

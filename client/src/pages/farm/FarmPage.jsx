@@ -1,468 +1,1341 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Warehouse,
   MapPin,
   Sprout,
-  Calendar,
-  Droplets,
   Plus,
   Layers,
-  Phone,
-  CheckCircle2,
-  Clock,
   Edit2,
   X,
   AlertCircle,
   Navigation,
   Trash2,
+  PenTool,
+  Save,
+  RotateCcw,
+  Search,
+  Loader2,
+  CheckCircle2,
+  Ruler,
+  Crosshair,
+  RefreshCw,
 } from 'lucide-react';
 import LeafletMap from '../../components/common/LeafletMap.jsx';
 import { useLocationContext } from '../../context/LocationContext.jsx';
+import { useAuth } from '../../context/AuthContext.jsx';
+import { reverseGeocode, searchPlaces } from '../../services/geocodingService.js';
+import { farmApi } from '../../services/api.js';
+import { measurePolygon } from '../../utils/geodesicArea.js';
 
-const FARM_STORAGE_KEY = 'agrisphere_registered_farm_v1';
+const DEFAULT_INDIA_CENTER = [20.5937, 78.9629];
 
-const defaultPlots = [
-  {
-    id: 'plot-1',
-    name: 'North Field Plot A',
-    area: '2.5 Acres',
-    crop: 'Maize (Hybrid 900M)',
-    stage: 'Vegetative Growth (Day 45)',
-    soil: 'Medium Black Soil',
-    irrigation: 'Drip System',
-    status: 'Healthy',
-    statusColor: 'bg-emerald-100 text-emerald-800',
-    nextTask: 'Urea top dressing due in 3 days',
-  },
-  {
-    id: 'plot-2',
-    name: 'South Field Plot B',
-    area: '1.5 Acres',
-    crop: 'Groundnut (TMV-2)',
-    stage: 'Pegging / Pod Formation (Day 52)',
-    soil: 'Red Loamy Soil',
-    irrigation: 'Sprinkler System',
-    status: 'Good Condition',
-    statusColor: 'bg-emerald-100 text-emerald-800',
-    nextTask: 'Gypsum application next week',
-  },
-  {
-    id: 'plot-3',
-    name: 'East Garden Plot C',
-    area: '1.5 Acres',
-    crop: 'Tomato (S-22 Hybrid)',
-    stage: 'Fruiting & Ripening',
-    soil: 'Loamy Soil',
-    irrigation: 'Drip System',
-    status: 'Blight Monitored',
-    statusColor: 'bg-amber-100 text-amber-800',
-    nextTask: 'Preventive neem oil spray tomorrow morning',
-  },
+const PLOT_COLORS = [
+  { stroke: '#15803D', fill: '#22C55E' },
+  { stroke: '#0284C7', fill: '#38BDF8' },
+  { stroke: '#D97706', fill: '#FBBF24' },
+  { stroke: '#7C3AED', fill: '#A78BFA' },
+  { stroke: '#0D9488', fill: '#2DD4BF' },
 ];
 
+const SOIL_OPTIONS = [
+  'Medium Black Soil',
+  'Deep Black Cotton Soil',
+  'Red Loamy Soil',
+  'Clay Loam',
+  'Sandy Loam',
+  'Alluvial Soil',
+];
+
+const IRRIGATION_OPTIONS = [
+  'Drip System',
+  'Sprinkler System',
+  'Flood / Furrow',
+  'Canal / Lift Irrigation',
+  'Rainfed',
+];
+
+function formatAreaValue(value, decimals = 2) {
+  return Number(value || 0).toLocaleString('en-IN', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
+}
+
 const FarmPage = () => {
-  const { latitude, longitude, formattedName, isGps, city, district, state } = useLocationContext();
+  const {
+    fields,
+    activeField,
+    fieldsLoading,
+    selectActiveField,
+    addField,
+    updateField,
+    deleteField,
+    reloadFields,
+    requestGpsHint,
+  } = useLocationContext();
+  const { isAuthenticated, faceVerifiedForSession, user } = useAuth();
 
-  const [farmData, setFarmData] = useState(() => {
+  // Farm holding & polygon boundaries persisted in Supabase (farms + farm_plots)
+  const [farm, setFarm] = useState(null);
+  const [plots, setPlots] = useState([]);
+  const [isLoadingFarm, setIsLoadingFarm] = useState(false);
+  const [serverError, setServerError] = useState('');
+  const [statusMessage, setStatusMessage] = useState('');
+
+  // Tab: 'existing' (My Existing Fields) | 'add' (Add New Field)
+  const [activeTab, setActiveTab] = useState('existing');
+
+  // Selected field ID (synced with activeField)
+  const [selectedFieldId, setSelectedFieldId] = useState(activeField?.id || null);
+
+  // Map view state
+  const [mapCenter, setMapCenter] = useState(
+    activeField?.latitude != null ? [activeField.latitude, activeField.longitude] : DEFAULT_INDIA_CENTER
+  );
+  const [mapZoom, setMapZoom] = useState(activeField ? 15 : 5);
+  const [fitBoundsCoords, setFitBoundsCoords] = useState(null);
+
+  // Polygon drawing / editing state for the selected field
+  const [drawMode, setDrawMode] = useState('idle'); // 'idle' | 'draw' | 'edit'
+  const [draftPolygon, setDraftPolygon] = useState(null);
+  const [drawingProgress, setDrawingProgress] = useState({
+    isDrawing: false,
+    vertexCount: 0,
+    coordinates: [],
+  });
+  const [isSavingBoundary, setIsSavingBoundary] = useState(false);
+
+  // Edit field details modal
+  const [editingField, setEditingField] = useState(null);
+  const [editFieldForm, setEditFieldForm] = useState({
+    fieldName: '',
+    cropName: '',
+    areaAcres: '',
+    address: '',
+    city: '',
+    district: '',
+    state: '',
+    pincode: '',
+  });
+  const [isSavingFieldEdit, setIsSavingFieldEdit] = useState(false);
+
+  // Delete field confirmation modal
+  const [fieldToDelete, setFieldToDelete] = useState(null);
+  const [isDeletingField, setIsDeletingField] = useState(false);
+
+  // Farm holding details editor modal
+  const [showFarmModal, setShowFarmModal] = useState(false);
+  const [farmForm, setFarmForm] = useState({
+    farmName: '',
+    surveyNumber: '',
+    village: '',
+    district: '',
+    state: '',
+    waterSource: '',
+    soilType: '',
+  });
+  const [isSavingFarm, setIsSavingFarm] = useState(false);
+
+  // Add New Field form state
+  const [newFieldName, setNewFieldName] = useState('');
+  const [newCropName, setNewCropName] = useState('');
+  const [newAreaAcres, setNewAreaAcres] = useState('');
+  const [newAddress, setNewAddress] = useState('');
+  const [newCity, setNewCity] = useState('');
+  const [newDistrict, setNewDistrict] = useState('');
+  const [newState, setNewState] = useState('');
+  const [newPincode, setNewPincode] = useState('');
+  const [newCoords, setNewCoords] = useState(null);
+  const [newPlaceQuery, setNewPlaceQuery] = useState('');
+  const [newPlaceResults, setNewPlaceResults] = useState([]);
+  const [isSearchingPlace, setIsSearchingPlace] = useState(false);
+  const [isFetchingGps, setIsFetchingGps] = useState(false);
+  const [gpsError, setGpsError] = useState('');
+  const [isGeocodingNewPin, setIsGeocodingNewPin] = useState(false);
+  const [isCreatingField, setIsCreatingField] = useState(false);
+
+  // Load farm & saved polygon boundaries
+  const loadFarmData = useCallback(async () => {
+    if (!isAuthenticated || !faceVerifiedForSession) {
+      setFarm(null);
+      setPlots([]);
+      return;
+    }
+    setIsLoadingFarm(true);
     try {
-      const saved = localStorage.getItem(FARM_STORAGE_KEY);
-      if (saved) return JSON.parse(saved);
-    } catch {}
-    return {
-      farmerName: 'Ramesh Patil',
-      farmName: 'Patil Agricultural Holding',
-      surveyNumber: 'Survey No. 142/2',
-      village: city || district || 'Rural Farm',
-      totalArea: '5.5 Acres',
-      waterSource: 'Borewell & Drip Irrigation',
-      soilType: 'Medium Black & Loam',
-      coordinates: [15.8642, 74.5218],
-      plots: defaultPlots,
-    };
-  });
+      const res = await farmApi.getMyFarm();
+      const data = res?.data?.data || {};
+      setFarm(data.farm || null);
+      setPlots(Array.isArray(data.plots) ? data.plots : []);
+    } catch (err) {
+      console.warn('Failed to load farm boundary records:', err);
+    } finally {
+      setIsLoadingFarm(false);
+    }
+  }, [isAuthenticated, faceVerifiedForSession]);
 
-  const [isEditingLocation, setIsEditingLocation] = useState(false);
-  const [showAddPlotModal, setShowAddPlotModal] = useState(false);
-  const [newPlot, setNewPlot] = useState({
-    name: '',
-    area: '',
-    crop: '',
-    soil: 'Black Soil',
-    irrigation: 'Drip',
-  });
-
-  // Save changes to localStorage
   useEffect(() => {
+    loadFarmData();
+  }, [loadFarmData]);
+
+  // Keep selectedFieldId synchronized with activeField / fields
+  useEffect(() => {
+    if (activeField?.id) {
+      setSelectedFieldId(activeField.id);
+    } else if (fields.length > 0 && !fields.some((f) => f.id === selectedFieldId)) {
+      setSelectedFieldId(fields[0].id);
+    } else if (fields.length === 0) {
+      setSelectedFieldId(null);
+    }
+  }, [activeField?.id, fields, selectedFieldId]);
+
+  const selectedField = useMemo(
+    () => fields.find((f) => f.id === selectedFieldId) || activeField || fields[0] || null,
+    [fields, selectedFieldId, activeField]
+  );
+
+  // Match each field to its saved polygon boundary (by field_id or plot_name fallback)
+  const fieldPolygonMap = useMemo(() => {
+    const map = new Map();
+    for (const f of fields) {
+      const match =
+        plots.find((p) => p.field_id === f.id) ||
+        plots.find((p) => (p.plot_name || '').trim().toLowerCase() === (f.field_name || '').trim().toLowerCase());
+      if (match) {
+        map.set(f.id, match);
+      }
+    }
+    return map;
+  }, [fields, plots]);
+
+  const selectedFieldPolygon = selectedField ? fieldPolygonMap.get(selectedField.id) || null : null;
+
+  // Center map on selectedField when switching fields in 'existing' tab
+  useEffect(() => {
+    if (activeTab !== 'existing' || !selectedField) return;
+    if (selectedFieldPolygon?.boundary_coordinates?.length >= 3) {
+      setFitBoundsCoords(selectedFieldPolygon.boundary_coordinates);
+    } else if (selectedField.latitude != null && selectedField.longitude != null) {
+      setFitBoundsCoords(null);
+      setMapCenter([Number(selectedField.latitude), Number(selectedField.longitude)]);
+      setMapZoom(16);
+    }
+  }, [activeTab, selectedField, selectedFieldPolygon]);
+
+  // Live geodesic measurement for draft polygon
+  const draftMeasurement = useMemo(() => {
+    const pts = drawMode === 'draw' && drawingProgress.isDrawing ? drawingProgress.coordinates : draftPolygon;
+    if (!pts || pts.length < 3) return null;
+    return measurePolygon(pts);
+  }, [drawMode, drawingProgress, draftPolygon]);
+
+  // Total registered area across all fields (prefers measured polygon acres if available, otherwise registered area_acres)
+  const totalRegisteredAcres = useMemo(() => {
+    return fields.reduce((sum, f) => {
+      const poly = fieldPolygonMap.get(f.id);
+      const acres = poly?.area_acres != null ? Number(poly.area_acres) : Number(f.area_acres || 0);
+      return sum + (Number.isFinite(acres) ? acres : 0);
+    }, 0);
+  }, [fields, fieldPolygonMap]);
+
+  // Select a field in My Farm & sync globally
+  const handleSelectField = async (field) => {
+    setServerError('');
+    setStatusMessage('');
+    setDrawMode('idle');
+    setDraftPolygon(null);
+    setSelectedFieldId(field.id);
     try {
-      localStorage.setItem(FARM_STORAGE_KEY, JSON.stringify(farmData));
-    } catch (e) {
-      console.warn('Failed to persist farm data:', e);
-    }
-  }, [farmData]);
-
-  const handleLocationPicked = (newCoords) => {
-    setFarmData((prev) => ({
-      ...prev,
-      coordinates: newCoords,
-    }));
-  };
-
-  const handlePinToCurrentGps = () => {
-    if (latitude != null && longitude != null) {
-      setFarmData((prev) => ({
-        ...prev,
-        coordinates: [latitude, longitude],
-        village: city || district || prev.village,
-      }));
-      setIsEditingLocation(false);
+      await selectActiveField(field.id);
+    } catch (err) {
+      setServerError(err?.response?.data?.message || 'Unable to switch active field.');
     }
   };
 
-  const handleAddPlot = (e) => {
-    e.preventDefault();
-    if (!newPlot.name || !newPlot.crop) return;
-
-    const addedPlot = {
-      id: `plot-${Date.now()}`,
-      name: newPlot.name,
-      area: newPlot.area || '1.0 Acre',
-      crop: newPlot.crop,
-      stage: 'Initial Sowing Stage',
-      soil: newPlot.soil,
-      irrigation: newPlot.irrigation,
-      status: 'Active',
-      statusColor: 'bg-emerald-100 text-emerald-800',
-      nextTask: 'Initial irrigation & seedling monitoring',
-    };
-
-    setFarmData((prev) => ({
-      ...prev,
-      plots: [...prev.plots, addedPlot],
-    }));
-
-    setNewPlot({ name: '', area: '', crop: '', soil: 'Black Soil', irrigation: 'Drip' });
-    setShowAddPlotModal(false);
+  // Start drawing or editing boundary for selectedField
+  const handleStartDrawBoundary = () => {
+    if (!selectedField) return;
+    setServerError('');
+    setStatusMessage('');
+    setDraftPolygon(null);
+    setDrawMode('draw');
+    if (selectedField.latitude != null && selectedField.longitude != null) {
+      setMapCenter([Number(selectedField.latitude), Number(selectedField.longitude)]);
+      setMapZoom(17);
+    }
   };
 
-  const handleDeletePlot = (plotId) => {
-    setFarmData((prev) => ({
-      ...prev,
-      plots: prev.plots.filter((p) => p.id !== plotId),
-    }));
+  const handleStartEditBoundary = () => {
+    if (!selectedFieldPolygon?.boundary_coordinates?.length) return;
+    setServerError('');
+    setStatusMessage('');
+    setDraftPolygon(selectedFieldPolygon.boundary_coordinates);
+    setDrawMode('edit');
   };
 
-  const farmMarkers = [
-    {
-      id: 'farmer-registered-farm',
-      title: `${farmData.farmName} (${farmData.totalArea})`,
-      type: 'Registered Farm Holding',
-      position: farmData.coordinates,
-      color: '#15803D',
-      address: `${farmData.surveyNumber}, ${farmData.village}`,
-      description: `Plots: ${farmData.plots.map((p) => p.crop).join(', ')}. Soil: ${farmData.soilType}.`,
-    },
-  ];
+  const handleCancelBoundary = () => {
+    setDrawMode('idle');
+    setDraftPolygon(null);
+    setDrawingProgress({ isDrawing: false, vertexCount: 0, coordinates: [] });
+  };
 
-  if (latitude != null && longitude != null) {
-    farmMarkers.push({
-      id: 'user-current-gps',
-      title: `📍 Your Current Location (${formattedName})`,
-      type: isGps ? 'Live GPS Location' : 'Selected Location',
-      position: [latitude, longitude],
-      color: '#0284C7',
-      description: `Current viewing location: ${formattedName}`,
+  const handleSaveBoundary = async () => {
+    if (!selectedField || !draftPolygon || draftPolygon.length < 3) return;
+    const measurement = measurePolygon(draftPolygon);
+    if (!measurement.isValid) {
+      setServerError(measurement.error || 'Please draw a valid closed polygon boundary.');
+      return;
+    }
+
+    setIsSavingBoundary(true);
+    setServerError('');
+    setStatusMessage('');
+    try {
+      const payload = {
+        fieldId: selectedField.id,
+        plotName: selectedField.field_name,
+        cropName: selectedField.crop_name || 'Mixed Crops',
+        soilType: farm?.soil_type || SOIL_OPTIONS[0],
+        irrigationMethod: IRRIGATION_OPTIONS[0],
+        boundaryCoordinates: draftPolygon,
+        locationInfo: {
+          city: selectedField.city || null,
+          district: selectedField.district || null,
+          state: selectedField.state || null,
+          pincode: selectedField.pincode || null,
+          fullAddress: selectedField.address || null,
+        },
+      };
+
+      let res;
+      if (selectedFieldPolygon?.id) {
+        res = await farmApi.updatePlot(selectedFieldPolygon.id, payload);
+      } else {
+        res = await farmApi.createPlot(payload);
+      }
+
+      const data = res?.data?.data || {};
+      setFarm(data.farm || farm);
+      setPlots(Array.isArray(data.plots) ? data.plots : plots);
+
+      // Sync measured acres to farmer_fields if area_acres wasn't set or updated
+      if (measurement.areaAcres > 0) {
+        await updateField(selectedField.id, {
+          areaAcres: Number(measurement.areaAcres.toFixed(2)),
+        });
+      }
+
+      setDrawMode('idle');
+      setDraftPolygon(null);
+      setDrawingProgress({ isDrawing: false, vertexCount: 0, coordinates: [] });
+      setStatusMessage(
+        `Saved boundary for "${selectedField.field_name}" (${formatAreaValue(measurement.areaAcres, 2)} acres).`
+      );
+    } catch (err) {
+      setServerError(err?.response?.data?.message || 'Failed to save field boundary.');
+    } finally {
+      setIsSavingBoundary(false);
+    }
+  };
+
+  // Edit field details handlers
+  const openEditFieldModal = (field) => {
+    setEditingField(field);
+    setEditFieldForm({
+      fieldName: field.field_name || '',
+      cropName: field.crop_name || '',
+      areaAcres: field.area_acres != null ? String(field.area_acres) : '',
+      address: field.address || '',
+      city: field.city || '',
+      district: field.district || '',
+      state: field.state || '',
+      pincode: field.pincode || '',
     });
-  }
+  };
+
+  const handleSaveFieldEdit = async (e) => {
+    e.preventDefault();
+    if (!editingField) return;
+    setIsSavingFieldEdit(true);
+    setServerError('');
+    try {
+      await updateField(editingField.id, {
+        fieldName: editFieldForm.fieldName.trim(),
+        cropName: editFieldForm.cropName.trim() || null,
+        areaAcres: editFieldForm.areaAcres ? Number(editFieldForm.areaAcres) : null,
+        address: editFieldForm.address.trim(),
+        city: editFieldForm.city.trim() || null,
+        district: editFieldForm.district.trim() || null,
+        state: editFieldForm.state.trim() || null,
+        pincode: editFieldForm.pincode.trim() || null,
+      });
+      setEditingField(null);
+      setStatusMessage(`Updated details for "${editFieldForm.fieldName.trim()}".`);
+    } catch (err) {
+      setServerError(err?.response?.data?.message || 'Failed to update field details.');
+    } finally {
+      setIsSavingFieldEdit(false);
+    }
+  };
+
+  // Delete field handler
+  const handleConfirmDeleteField = async () => {
+    if (!fieldToDelete) return;
+    setIsDeletingField(true);
+    setServerError('');
+    try {
+      const deletedName = fieldToDelete.field_name;
+      await deleteField(fieldToDelete.id);
+      await loadFarmData();
+      setFieldToDelete(null);
+      setStatusMessage(`Deleted field "${deletedName}".`);
+    } catch (err) {
+      setServerError(err?.response?.data?.message || 'Failed to delete field.');
+    } finally {
+      setIsDeletingField(false);
+    }
+  };
+
+  // Save Farm Holding details
+  const openFarmModal = () => {
+    setFarmForm({
+      farmName: farm?.farm_name || `${user?.full_name || 'Farmer'}'s Farm Holding`,
+      surveyNumber: farm?.survey_number || '',
+      village: farm?.village || selectedField?.city || '',
+      district: farm?.district || selectedField?.district || user?.district || '',
+      state: farm?.state || selectedField?.state || user?.state || '',
+      waterSource: farm?.water_source || '',
+      soilType: farm?.soil_type || SOIL_OPTIONS[0],
+    });
+    setShowFarmModal(true);
+  };
+
+  const handleSaveFarmDetails = async (e) => {
+    e.preventDefault();
+    setIsSavingFarm(true);
+    setServerError('');
+    try {
+      const res = await farmApi.saveMyFarm(farmForm);
+      const data = res?.data?.data || {};
+      setFarm(data.farm || farm);
+      setShowFarmModal(false);
+      setStatusMessage('Farm holding details saved.');
+    } catch (err) {
+      setServerError(err?.response?.data?.message || 'Failed to save farm holding details.');
+    } finally {
+      setIsSavingFarm(false);
+    }
+  };
+
+  // Add New Field: GPS, search, and reverse geocode
+  const handleDetectNewFieldGps = async () => {
+    setGpsError('');
+    setIsFetchingGps(true);
+    try {
+      const geo = await requestGpsHint();
+      setNewCoords([geo.latitude, geo.longitude]);
+      setMapCenter([geo.latitude, geo.longitude]);
+      setMapZoom(16);
+      setNewAddress(geo.fullAddress || geo.formattedName || `${geo.latitude.toFixed(5)}, ${geo.longitude.toFixed(5)}`);
+      setNewCity(geo.city || '');
+      setNewDistrict(geo.district || '');
+      setNewState(geo.state || '');
+      setNewPincode(geo.pincode || '');
+    } catch (err) {
+      setGpsError(err?.message || 'Location permission denied or unavailable. Click on the map or search below.');
+    } finally {
+      setIsFetchingGps(false);
+    }
+  };
+
+  const handleSearchNewPlace = async (e) => {
+    e.preventDefault();
+    if (!newPlaceQuery.trim()) return;
+    setIsSearchingPlace(true);
+    try {
+      const results = await searchPlaces(newPlaceQuery.trim());
+      setNewPlaceResults(results);
+    } catch {
+      setNewPlaceResults([]);
+    } finally {
+      setIsSearchingPlace(false);
+    }
+  };
+
+  const handlePickNewMapPoint = async ([lat, lng]) => {
+    setNewCoords([lat, lng]);
+    setIsGeocodingNewPin(true);
+    try {
+      const geo = await reverseGeocode(lat, lng);
+      setNewAddress(geo.fullAddress || geo.formattedName || `${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+      setNewCity(geo.city || '');
+      setNewDistrict(geo.district || '');
+      setNewState(geo.state || '');
+      setNewPincode(geo.pincode || '');
+    } catch {
+      setNewAddress(`${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+    } finally {
+      setIsGeocodingNewPin(false);
+    }
+  };
+
+  const handleCreateNewField = async (e) => {
+    e.preventDefault();
+    if (!newCoords) {
+      setServerError('Please detect GPS location, search a place, or click on the map to set field coordinates.');
+      return;
+    }
+    if (newFieldName.trim().length < 2 || newAddress.trim().length < 3) {
+      setServerError('Please enter a valid field name and address.');
+      return;
+    }
+
+    setIsCreatingField(true);
+    setServerError('');
+    setStatusMessage('');
+    try {
+      const created = await addField({
+        fieldName: newFieldName.trim(),
+        address: newAddress.trim(),
+        latitude: Number(newCoords[0]),
+        longitude: Number(newCoords[1]),
+        city: newCity.trim() || null,
+        district: newDistrict.trim() || null,
+        state: newState.trim() || null,
+        pincode: newPincode.trim() || null,
+        cropName: newCropName.trim() || null,
+        areaAcres: newAreaAcres ? Number(newAreaAcres) : null,
+        isActive: true,
+      });
+
+      const createdField = created?.activeField || created?.field;
+      if (createdField?.id) {
+        setSelectedFieldId(createdField.id);
+      }
+      setNewFieldName('');
+      setNewCropName('');
+      setNewAreaAcres('');
+      setNewAddress('');
+      setNewCity('');
+      setNewDistrict('');
+      setNewState('');
+      setNewPincode('');
+      setNewCoords(null);
+      setActiveTab('existing');
+      setStatusMessage(`Registered new field "${newFieldName.trim()}" and synced it across AgriSphere.`);
+      await reloadFields();
+    } catch (err) {
+      setServerError(err?.response?.data?.message || 'Failed to register new field.');
+    } finally {
+      setIsCreatingField(false);
+    }
+  };
+
+  // Map polygons & markers for 'existing' vs 'add' tab
+  const mapPolygons = useMemo(() => {
+    if (activeTab !== 'existing') return [];
+    const list = [];
+    fields.forEach((f, idx) => {
+      const poly = fieldPolygonMap.get(f.id);
+      if (!poly?.boundary_coordinates?.length) return;
+      // Hide polygon being edited because LeafletMap renders editablePolygon separately
+      if (drawMode === 'edit' && f.id === selectedField?.id) return;
+      const palette = PLOT_COLORS[idx % PLOT_COLORS.length];
+      const isSelected = f.id === selectedField?.id;
+      list.push({
+        id: poly.id,
+        coordinates: poly.boundary_coordinates,
+        color: isSelected ? '#15803D' : palette.stroke,
+        fillColor: isSelected ? '#22C55E' : palette.fill,
+        fillOpacity: isSelected ? 0.35 : 0.18,
+        weight: isSelected ? 3 : 2,
+        title: `${f.field_name} (${formatAreaValue(poly.area_acres, 2)} acres)`,
+      });
+    });
+    return list;
+  }, [activeTab, fields, fieldPolygonMap, drawMode, selectedField?.id]);
+
+  const mapMarkers = useMemo(() => {
+    if (activeTab === 'add') {
+      return newCoords
+        ? [
+            {
+              id: 'new-field-pin',
+              title: newFieldName || 'New Field Location',
+              type: 'Selected Pin',
+              position: newCoords,
+              color: '#15803D',
+              description: newAddress || `${newCoords[0].toFixed(5)}, ${newCoords[1].toFixed(5)}`,
+            },
+          ]
+        : [];
+    }
+
+    return fields
+      .filter((f) => f.latitude != null && f.longitude != null)
+      .map((f) => ({
+        id: f.id,
+        title: f.field_name,
+        type: f.id === selectedField?.id ? 'Active Field' : 'Registered Field',
+        position: [Number(f.latitude), Number(f.longitude)],
+        color: f.id === selectedField?.id ? '#15803D' : '#2563EB',
+        address: [f.city, f.district, f.state].filter(Boolean).join(', ') || f.address,
+        description: `${f.crop_name || 'Crop not set'} · ${f.area_acres ? `${f.area_acres} acres` : 'Registered location'}`,
+      }));
+  }, [activeTab, newCoords, newFieldName, newAddress, fields, selectedField?.id]);
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-      {/* Header */}
-      <div className="bg-white rounded-xl border border-slate-200 p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      {/* Farm Header & Farmer Summary */}
+      <div className="bg-white rounded-xl border border-slate-200 p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
           <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#15803D] bg-[#DCFCE7] px-2.5 py-1 rounded-md mb-2">
             <Warehouse className="w-3.5 h-3.5" />
-            <span>Farm Records & Field Management</span>
+            <span>Permanent Farm & Field Management</span>
           </div>
-          <h1 className="text-2xl font-bold text-[#14532D]">My Farm</h1>
+          <h1 className="text-2xl font-bold text-[#14532D]">
+            {farm?.farm_name || `${user?.full_name || 'Farmer'}'s Farm`}
+          </h1>
           <p className="text-sm text-[#64748B] mt-1">
-            Registered land property, plot boundaries, crop schedules, and genuine agricultural records.
+            Farmer: <strong className="text-[#1F2937]">{user?.full_name || 'Authenticated Farmer'}</strong>
+            {user?.email ? ` · ${user.email}` : ''}
+            {farm?.district || selectedField?.district ? ` · ${farm?.district || selectedField?.district}` : ''}
           </p>
         </div>
 
-        <button
-          onClick={() => setShowAddPlotModal(true)}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#15803D] text-white text-xs sm:text-sm font-semibold hover:bg-[#14532D] transition-colors self-start sm:self-auto cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          Add New Plot
-        </button>
-      </div>
-
-      {/* Disambiguation Banner: Current GPS vs Registered Farm */}
-      <div className="p-4 rounded-xl border border-slate-200 bg-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
-        <div className="flex items-center gap-2.5 text-slate-700">
-          <Navigation className="w-4 h-4 text-[#15803D] shrink-0" />
-          <div>
-            <span className="font-bold text-[#14532D]">Current Location: </span>
-            <span className="text-slate-600">{formattedName}</span>
-            <span className="mx-2 text-slate-300">•</span>
-            <span className="font-bold text-[#14532D]">Registered Farm Property: </span>
-            <span className="text-slate-600">
-              {farmData.coordinates[0].toFixed(4)}°N, {farmData.coordinates[1].toFixed(4)}°E ({farmData.village})
-            </span>
-          </div>
-        </div>
-
-        {latitude != null && longitude != null && (
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
-            onClick={handlePinToCurrentGps}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-300 bg-[#DCFCE7] text-[#14532D] font-bold text-xs hover:bg-emerald-200 transition-colors shrink-0 cursor-pointer"
-            title="Set registered farm pin to current coordinates"
+            type="button"
+            onClick={openFarmModal}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-[#1F2937] transition-colors cursor-pointer"
           >
-            <MapPin className="w-3.5 h-3.5" />
-            <span>Pin Farm to Current Location</span>
+            <Edit2 className="w-3.5 h-3.5 text-[#15803D]" />
+            <span>Edit Farm Details</span>
           </button>
-        )}
-      </div>
-
-      {/* Farm Profile Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <p className="text-xs font-semibold text-[#64748B] uppercase tracking-wider">Farmer Profile</p>
-          <h3 className="text-base font-bold text-[#1F2937] mt-1">{farmData.farmerName}</h3>
-          <p className="text-xs text-[#64748B] mt-0.5">{farmData.surveyNumber}, {farmData.village}</p>
-        </div>
-
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <p className="text-xs font-semibold text-[#64748B] uppercase tracking-wider">Total Farm Holding</p>
-          <h3 className="text-base font-bold text-[#1F2937] mt-1">{farmData.totalArea}</h3>
-          <p className="text-xs text-[#64748B] mt-0.5">{farmData.plots.length} Active Field Plots</p>
-        </div>
-
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <p className="text-xs font-semibold text-[#64748B] uppercase tracking-wider">Water Source</p>
-          <h3 className="text-base font-bold text-[#1F2937] mt-1">{farmData.waterSource}</h3>
-          <p className="text-xs text-[#64748B] mt-0.5">Reliable seasonal supply</p>
-        </div>
-
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <p className="text-xs font-semibold text-[#64748B] uppercase tracking-wider">Soil Classification</p>
-          <h3 className="text-base font-bold text-[#1F2937] mt-1">{farmData.soilType}</h3>
-          <p className="text-xs text-[#64748B] mt-0.5">Tested & Documented</p>
-        </div>
-      </div>
-
-      {/* Farm Location & Interactive Map Section */}
-      <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-100">
-          <div>
-            <h2 className="text-lg font-bold text-[#14532D]">Farm Geographic Location</h2>
-            <p className="text-xs text-[#64748B] mt-0.5">
-              Coordinates: {farmData.coordinates[0].toFixed(4)}° N, {farmData.coordinates[1].toFixed(4)}° E ({farmData.village})
-            </p>
-          </div>
-
           <button
-            onClick={() => setIsEditingLocation(!isEditingLocation)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-              isEditingLocation
-                ? 'bg-amber-100 text-amber-800 border border-amber-300'
-                : 'bg-[#F8FAF6] text-[#15803D] border border-slate-200 hover:bg-[#DCFCE7]'
+            type="button"
+            onClick={() => setActiveTab('existing')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+              activeTab === 'existing'
+                ? 'bg-[#15803D] text-white shadow-2xs'
+                : 'border border-slate-200 bg-white text-[#1F2937] hover:bg-slate-50'
             }`}
           >
-            <Edit2 className="w-3.5 h-3.5" />
-            {isEditingLocation ? 'Done Adjusting Location' : 'Adjust Farm Pin on Map'}
+            <Layers className="w-3.5 h-3.5" />
+            <span>My Existing Fields ({fields.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('add');
+              setDrawMode('idle');
+            }}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+              activeTab === 'add'
+                ? 'bg-[#15803D] text-white shadow-2xs'
+                : 'border border-emerald-200 bg-[#DCFCE7] text-[#14532D] hover:bg-emerald-200/70'
+            }`}
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add New Field</span>
           </button>
         </div>
-
-        {isEditingLocation && (
-          <div className="p-3 bg-amber-50 rounded-lg border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-            <span>Click anywhere on the map to reposition your registered farm property marker.</span>
-          </div>
-        )}
-
-        {/* Map */}
-        <LeafletMap
-          center={farmData.coordinates}
-          zoom={13}
-          markers={farmMarkers}
-          allowLocationPick={isEditingLocation}
-          onLocationSelect={handleLocationPicked}
-          pickedLocation={isEditingLocation ? farmData.coordinates : null}
-          height="380px"
-        />
       </div>
 
-      {/* Registered Plots Section */}
-      <div className="bg-white rounded-xl border border-slate-200 p-6">
-        <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-          <div>
-            <h2 className="text-lg font-bold text-[#14532D]">Registered Field Plots ({farmData.plots.length})</h2>
-            <p className="text-xs text-[#64748B] mt-0.5">Active crops, growth progress, and scheduled field actions.</p>
-          </div>
+      {/* Summary Stats */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white rounded-xl border border-slate-200 p-4">
+          <p className="text-xs text-[#64748B] font-medium">Registered Fields</p>
+          <p className="text-2xl font-bold text-[#14532D] mt-1">{fields.length}</p>
         </div>
+        <div className="bg-white rounded-xl border border-slate-200 p-4">
+          <p className="text-xs text-[#64748B] font-medium">Total Registered Area</p>
+          <p className="text-2xl font-bold text-[#14532D] mt-1">
+            {formatAreaValue(totalRegisteredAcres, 2)} <span className="text-sm font-semibold">acres</span>
+          </p>
+        </div>
+        <div className="bg-white rounded-xl border border-slate-200 p-4">
+          <p className="text-xs text-[#64748B] font-medium">Active Selected Field</p>
+          <p className="text-lg font-bold text-[#1F2937] mt-1 truncate">
+            {selectedField?.field_name || 'None'}
+          </p>
+        </div>
+        <div className="bg-white rounded-xl border border-slate-200 p-4">
+          <p className="text-xs text-[#64748B] font-medium">Saved Polygon Boundaries</p>
+          <p className="text-2xl font-bold text-[#15803D] mt-1">
+            {fieldPolygonMap.size} <span className="text-xs font-normal text-[#64748B]">of {fields.length}</span>
+          </p>
+        </div>
+      </div>
 
-        <div className="mt-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {farmData.plots.map((plot) => (
-            <div
-              key={plot.id}
-              className="bg-[#F8FAF6] rounded-xl border border-slate-200 p-4.5 flex flex-col justify-between hover:border-[#15803D] transition-colors"
-            >
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="text-sm font-bold text-[#1F2937]">{plot.name}</h3>
+      {/* Alerts */}
+      {serverError && (
+        <div className="p-4 rounded-xl border border-rose-200 bg-rose-50 text-rose-800 text-xs font-semibold flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{serverError}</span>
+          </div>
+          <button type="button" onClick={() => setServerError('')} className="cursor-pointer">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {statusMessage && (
+        <div className="p-4 rounded-xl border border-emerald-200 bg-[#DCFCE7]/70 text-[#14532D] text-xs font-semibold flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0 text-[#15803D]" />
+            <span>{statusMessage}</span>
+          </div>
+          <button type="button" onClick={() => setStatusMessage('')} className="cursor-pointer">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Main Content */}
+      {activeTab === 'existing' ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Column: Existing Fields List + Selected Field Details */}
+          <div className="lg:col-span-5 space-y-5">
+            <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-bold text-[#14532D]">My Existing Fields</h2>
+                {(fieldsLoading || isLoadingFarm) && (
+                  <Loader2 className="w-4 h-4 animate-spin text-[#15803D]" />
+                )}
+              </div>
+
+              {fields.length === 0 ? (
+                <div className="p-6 rounded-xl bg-[#F8FAF6] border border-slate-200 text-center space-y-3">
+                  <Sprout className="w-8 h-8 text-[#15803D] mx-auto" />
+                  <p className="text-sm font-bold text-[#1F2937]">No registered fields yet</p>
+                  <p className="text-xs text-[#64748B]">
+                    Register your first agricultural field to sync Weather, Marketplace, and Farm Boundary mapping.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('add')}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#15803D] hover:bg-[#14532D] text-white text-xs font-semibold cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add New Field</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
+                  {fields.map((field) => {
+                    const isSelected = selectedField?.id === field.id;
+                    const linkedPoly = fieldPolygonMap.get(field.id);
+                    const displayAcres =
+                      linkedPoly?.area_acres != null ? linkedPoly.area_acres : field.area_acres;
+
+                    return (
+                      <div
+                        key={field.id}
+                        onClick={() => handleSelectField(field)}
+                        className={`p-3.5 rounded-xl border transition-all cursor-pointer ${
+                          isSelected
+                            ? 'border-[#15803D] bg-[#F8FAF6] ring-1 ring-[#15803D]'
+                            : 'border-slate-200 bg-white hover:border-emerald-300'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-bold text-[#1F2937]">{field.field_name}</span>
+                              {field.is_active && (
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D]">
+                                  Active
+                                </span>
+                              )}
+                              {linkedPoly && (
+                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800">
+                                  Boundary Saved
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-[#64748B] mt-0.5">
+                              {[field.city, field.district, field.state].filter(Boolean).join(', ') || field.address}
+                            </p>
+                          </div>
+                          <span className="text-xs font-bold text-[#15803D] shrink-0">
+                            {displayAcres != null ? `${formatAreaValue(displayAcres, 2)} ac` : '—'}
+                          </span>
+                        </div>
+                        <div className="mt-2 flex items-center justify-between text-[11px] text-[#64748B]">
+                          <span>Crop: <strong className="text-[#1F2937]">{field.crop_name || 'Not specified'}</strong></span>
+                          <span>
+                            {Number(field.latitude).toFixed(4)}°, {Number(field.longitude).toFixed(4)}°
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Selected Field Complete Details */}
+            {selectedField && (
+              <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
+                <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                  <div>
+                    <h3 className="text-base font-bold text-[#14532D]">{selectedField.field_name}</h3>
+                    <p className="text-xs text-[#64748B]">Saved Field Record</p>
+                  </div>
                   <div className="flex items-center gap-1.5">
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${plot.statusColor}`}>
-                      {plot.status}
-                    </span>
                     <button
-                      onClick={() => handleDeletePlot(plot.id)}
-                      className="text-slate-400 hover:text-rose-600 p-0.5"
-                      title="Remove plot"
+                      type="button"
+                      onClick={() => openEditFieldModal(selectedField)}
+                      className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer"
+                      title="Edit field details"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFieldToDelete(selectedField)}
+                      className="p-1.5 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-600 cursor-pointer"
+                      title="Delete field"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
 
-                <div className="mt-2.5 space-y-1 text-xs">
-                  <div className="flex justify-between text-[#64748B]">
-                    <span>Planted Crop:</span>
-                    <span className="font-semibold text-[#1F2937]">{plot.crop}</span>
+                <div className="grid grid-cols-2 gap-3 text-xs">
+                  <div className="p-2.5 rounded-lg bg-[#F8FAF6] border border-slate-100">
+                    <span className="text-[#64748B] block">Primary Crop</span>
+                    <span className="font-bold text-[#1F2937]">{selectedField.crop_name || 'Not specified'}</span>
                   </div>
-                  <div className="flex justify-between text-[#64748B]">
-                    <span>Plot Area:</span>
-                    <span className="font-semibold text-[#1F2937]">{plot.area}</span>
+                  <div className="p-2.5 rounded-lg bg-[#F8FAF6] border border-slate-100">
+                    <span className="text-[#64748B] block">Field Area</span>
+                    <span className="font-bold text-[#1F2937]">
+                      {selectedFieldPolygon?.area_acres != null
+                        ? `${formatAreaValue(selectedFieldPolygon.area_acres, 2)} acres (Measured)`
+                        : selectedField.area_acres != null
+                        ? `${formatAreaValue(selectedField.area_acres, 2)} acres`
+                        : 'Area not entered'}
+                    </span>
                   </div>
-                  <div className="flex justify-between text-[#64748B]">
-                    <span>Soil & Irrigation:</span>
-                    <span className="text-[#1F2937]">{plot.soil} • {plot.irrigation}</span>
+                  <div className="p-2.5 rounded-lg bg-[#F8FAF6] border border-slate-100 col-span-2">
+                    <span className="text-[#64748B] block">Village / Locality & Address</span>
+                    <span className="font-semibold text-[#1F2937]">
+                      {[selectedField.city, selectedField.district, selectedField.state, selectedField.pincode]
+                        .filter(Boolean)
+                        .join(', ')}
+                    </span>
+                    <span className="block text-[11px] text-[#64748B] mt-0.5">{selectedField.address}</span>
                   </div>
-                  <div className="flex justify-between text-[#64748B]">
-                    <span>Growth Stage:</span>
-                    <span className="text-[#14532D] font-medium">{plot.stage}</span>
+                  <div className="p-2.5 rounded-lg bg-[#F8FAF6] border border-slate-100 col-span-2">
+                    <span className="text-[#64748B] block">Saved Coordinates</span>
+                    <span className="font-mono font-semibold text-[#14532D]">
+                      {Number(selectedField.latitude).toFixed(6)}, {Number(selectedField.longitude).toFixed(6)}
+                    </span>
                   </div>
                 </div>
-              </div>
 
-              <div className="mt-4 pt-3 border-t border-slate-200/70 text-xs">
-                <span className="text-[11px] font-semibold text-[#64748B]">Upcoming Task:</span>
-                <p className="text-xs text-[#1F2937] mt-0.5 flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#15803D] shrink-0" />
-                  {plot.nextTask}
+                {/* Polygon Boundary Details & Controls */}
+                <div className="pt-2 border-t border-slate-100 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-[#14532D] flex items-center gap-1.5">
+                      <Ruler className="w-3.5 h-3.5 text-[#15803D]" />
+                      <span>Field Boundary & Area</span>
+                    </span>
+                    {selectedFieldPolygon && (
+                      <span className="text-[11px] font-semibold text-[#15803D]">
+                        {formatAreaValue(selectedFieldPolygon.area_hectares, 3)} ha · {formatAreaValue(selectedFieldPolygon.area_sqm, 0)} m²
+                      </span>
+                    )}
+                  </div>
+
+                  {drawMode === 'idle' ? (
+                    <div className="flex flex-wrap gap-2">
+                      {!selectedFieldPolygon ? (
+                        <button
+                          type="button"
+                          onClick={handleStartDrawBoundary}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#15803D] hover:bg-[#14532D] text-white text-xs font-semibold cursor-pointer"
+                        >
+                          <PenTool className="w-3.5 h-3.5" />
+                          <span>Draw Boundary</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={handleStartEditBoundary}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#15803D] hover:bg-[#14532D] text-white text-xs font-semibold cursor-pointer"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                          <span>Edit Boundary</span>
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 space-y-2.5">
+                      <p className="text-xs font-semibold text-[#14532D]">
+                        {drawMode === 'draw'
+                          ? 'Click points on the map around your field boundary, then click the first point to close.'
+                          : 'Drag boundary vertices on the map to adjust the shape.'}
+                      </p>
+                      {draftMeasurement?.isValid && (
+                        <p className="text-xs font-bold text-[#15803D]">
+                          Measured: {formatAreaValue(draftMeasurement.areaAcres, 2)} acres ({formatAreaValue(draftMeasurement.areaHectares, 3)} ha)
+                        </p>
+                      )}
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleSaveBoundary}
+                          disabled={isSavingBoundary || !draftPolygon || draftPolygon.length < 3}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#15803D] hover:bg-[#14532D] text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                        >
+                          {isSavingBoundary ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                          <span>Save Boundary</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleCancelBoundary}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-semibold cursor-pointer"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>Cancel</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Right Column: Interactive Map */}
+          <div className="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="text-base font-bold text-[#14532D]">Farm & Field Boundary Map</h2>
+                <p className="text-xs text-[#64748B]">
+                  {selectedField
+                    ? `Showing ${selectedField.field_name} (${Number(selectedField.latitude).toFixed(4)}°, ${Number(selectedField.longitude).toFixed(4)}°)`
+                    : 'Select or register a field to view and map its boundaries.'}
                 </p>
               </div>
+              {selectedField && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFitBoundsCoords(null);
+                    setMapCenter([Number(selectedField.latitude), Number(selectedField.longitude)]);
+                    setMapZoom(16);
+                  }}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#15803D] hover:underline cursor-pointer"
+                >
+                  <Crosshair className="w-3.5 h-3.5" />
+                  <span>Center on Field</span>
+                </button>
+              )}
             </div>
-          ))}
-        </div>
-      </div>
 
-      {/* Add Plot Modal */}
-      {showAddPlotModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          onClick={() => setShowAddPlotModal(false)}
-        >
-          <div
-            className="w-full max-w-md bg-white rounded-xl border border-slate-200 p-6 shadow-xl"
-            onClick={(e) => e.stopPropagation()}
+            <LeafletMap
+              center={mapCenter}
+              zoom={mapZoom}
+              fitBoundsCoords={fitBoundsCoords}
+              markers={mapMarkers}
+              polygons={mapPolygons}
+              drawMode={drawMode}
+              editablePolygon={drawMode === 'edit' ? draftPolygon : null}
+              selectedId={selectedField?.id}
+              onPolygonCreated={(coords) => setDraftPolygon(coords)}
+              onPolygonEdited={(coords) => setDraftPolygon(coords)}
+              onDrawingProgress={(progress) => setDrawingProgress(progress)}
+              onMarkerClick={(marker) => {
+                const f = fields.find((x) => x.id === marker.id);
+                if (f) handleSelectField(f);
+              }}
+              height="520px"
+            />
+          </div>
+        </div>
+      ) : (
+        /* Add New Field View */
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <form
+            onSubmit={handleCreateNewField}
+            className="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-6 space-y-4"
           >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="text-base font-bold text-[#1F2937]">Register New Farm Plot</h3>
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h2 className="text-base font-bold text-[#14532D]">Add New Agricultural Field</h2>
               <button
-                onClick={() => setShowAddPlotModal(false)}
-                className="p-1 rounded-md text-slate-400 hover:text-slate-700 cursor-pointer"
+                type="button"
+                onClick={() => setActiveTab('existing')}
+                className="text-xs font-semibold text-[#64748B] hover:text-[#1F2937] cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                Back to My Fields
               </button>
             </div>
 
-            <form onSubmit={handleAddPlot} className="mt-4 space-y-3.5 text-xs">
+            <div>
+              <label className="block text-xs font-bold text-[#1F2937] mb-1">Field Name *</label>
+              <input
+                type="text"
+                required
+                value={newFieldName}
+                onChange={(e) => setNewFieldName(e.target.value)}
+                placeholder="e.g., North Paddy Plot"
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-[#15803D]"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block font-semibold text-[#1F2937] mb-1">Plot Name / Label</label>
+                <label className="block text-xs font-bold text-[#1F2937] mb-1">Primary Crop</label>
+                <input
+                  type="text"
+                  value={newCropName}
+                  onChange={(e) => setNewCropName(e.target.value)}
+                  placeholder="e.g., Arecanut, Paddy"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-[#15803D]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#1F2937] mb-1">Area (Acres)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  value={newAreaAcres}
+                  onChange={(e) => setNewAreaAcres(e.target.value)}
+                  placeholder="e.g., 2.5"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-[#15803D]"
+                />
+              </div>
+            </div>
+
+            <div className="p-3 rounded-lg bg-[#F8FAF6] border border-slate-200 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-[#14532D]">Field Coordinates *</span>
+                <button
+                  type="button"
+                  onClick={handleDetectNewFieldGps}
+                  disabled={isFetchingGps}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#15803D] hover:underline cursor-pointer"
+                >
+                  {isFetchingGps ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Navigation className="w-3.5 h-3.5" />}
+                  <span>Use Current Location</span>
+                </button>
+              </div>
+              {gpsError && <p className="text-[11px] text-amber-700">{gpsError}</p>}
+              <p className="text-[11px] text-[#64748B]">
+                {newCoords
+                  ? `Selected: ${newCoords[0].toFixed(6)}, ${newCoords[1].toFixed(6)}`
+                  : 'Click "Use Current Location", search below, or click on the map.'}
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[#1F2937] mb-1">
+                Address / Locality * {isGeocodingNewPin && <span className="text-[#15803D] font-normal">(Fetching...)</span>}
+              </label>
+              <textarea
+                rows={2}
+                required
+                value={newAddress}
+                onChange={(e) => setNewAddress(e.target.value)}
+                placeholder="Auto-filled from map pin or GPS"
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-[#15803D]"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <input
+                type="text"
+                value={newCity}
+                onChange={(e) => setNewCity(e.target.value)}
+                placeholder="City / Village"
+                className="rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-[#15803D]"
+              />
+              <input
+                type="text"
+                value={newDistrict}
+                onChange={(e) => setNewDistrict(e.target.value)}
+                placeholder="District"
+                className="rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-[#15803D]"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={isCreatingField || !newCoords || newAddress.trim().length < 3}
+              className="w-full py-2.5 rounded-lg bg-[#15803D] hover:bg-[#14532D] text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+            >
+              {isCreatingField ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+              <span>Save New Field</span>
+            </button>
+          </form>
+
+          <div className="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+            <form onSubmit={handleSearchNewPlace} className="flex gap-2">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={newPlaceQuery}
+                  onChange={(e) => setNewPlaceQuery(e.target.value)}
+                  placeholder="Search village, taluk, or landmark..."
+                  className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-200 text-xs outline-none focus:border-[#15803D]"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={isSearchingPlace}
+                className="px-4 py-2 rounded-lg bg-[#15803D] text-white text-xs font-semibold cursor-pointer"
+              >
+                {isSearchingPlace ? 'Searching...' : 'Search'}
+              </button>
+            </form>
+
+            {newPlaceResults.length > 0 && (
+              <div className="border border-slate-200 rounded-lg divide-y divide-slate-100 max-h-36 overflow-y-auto">
+                {newPlaceResults.map((place, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => {
+                      handlePickNewMapPoint([place.latitude, place.longitude]);
+                      setMapCenter([place.latitude, place.longitude]);
+                      setMapZoom(15);
+                      setNewPlaceResults([]);
+                    }}
+                    className="w-full text-left px-3 py-2 text-xs hover:bg-[#F8FAF6] flex items-center gap-2 cursor-pointer"
+                  >
+                    <MapPin className="w-3.5 h-3.5 text-[#15803D] shrink-0" />
+                    <span className="truncate">{place.formattedName || place.fullAddress}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <LeafletMap
+              center={newCoords || mapCenter}
+              zoom={newCoords ? 16 : mapZoom}
+              markers={mapMarkers}
+              pickedLocation={newCoords}
+              onLocationSelect={handlePickNewMapPoint}
+              height="440px"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Edit Field Details Modal */}
+      {editingField && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveFieldEdit}
+            className="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-6 space-y-4 shadow-xl"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-base font-bold text-[#14532D]">Edit Field Details</h3>
+              <button type="button" onClick={() => setEditingField(null)} className="cursor-pointer">
+                <X className="w-4 h-4 text-slate-500" />
+              </button>
+            </div>
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Field Name *</label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. West Canal Plot D"
-                  value={newPlot.name}
-                  onChange={(e) => setNewPlot({ ...newPlot, name: e.target.value })}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#15803D]"
+                  value={editFieldForm.fieldName}
+                  onChange={(e) => setEditFieldForm((p) => ({ ...p, fieldName: e.target.value }))}
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 outline-none focus:border-[#15803D]"
                 />
               </div>
-
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-[#1F2937] mb-1">Area (Acres)</label>
+                  <label className="block font-bold text-slate-700 mb-1">Primary Crop</label>
                   <input
                     type="text"
-                    placeholder="e.g. 1.5 Acres"
-                    value={newPlot.area}
-                    onChange={(e) => setNewPlot({ ...newPlot, area: e.target.value })}
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#15803D]"
+                    value={editFieldForm.cropName}
+                    onChange={(e) => setEditFieldForm((p) => ({ ...p, cropName: e.target.value }))}
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 outline-none focus:border-[#15803D]"
                   />
                 </div>
-
                 <div>
-                  <label className="block font-semibold text-[#1F2937] mb-1">Current Crop</label>
+                  <label className="block font-bold text-slate-700 mb-1">Area (Acres)</label>
                   <input
-                    type="text"
-                    required
-                    placeholder="e.g. Sugarcane"
-                    value={newPlot.crop}
-                    onChange={(e) => setNewPlot({ ...newPlot, crop: e.target.value })}
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#15803D]"
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    value={editFieldForm.areaAcres}
+                    onChange={(e) => setEditFieldForm((p) => ({ ...p, areaAcres: e.target.value }))}
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 outline-none focus:border-[#15803D]"
                   />
                 </div>
               </div>
-
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Address / Locality *</label>
+                <textarea
+                  rows={2}
+                  required
+                  value={editFieldForm.address}
+                  onChange={(e) => setEditFieldForm((p) => ({ ...p, address: e.target.value }))}
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 outline-none focus:border-[#15803D]"
+                />
+              </div>
               <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-[#1F2937] mb-1">Soil Type</label>
-                  <select
-                    value={newPlot.soil}
-                    onChange={(e) => setNewPlot({ ...newPlot, soil: e.target.value })}
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#15803D] bg-white"
-                  >
-                    <option>Black Soil</option>
-                    <option>Red Loamy Soil</option>
-                    <option>Clay Loam</option>
-                    <option>Sandy Loam</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-[#1F2937] mb-1">Irrigation Method</label>
-                  <select
-                    value={newPlot.irrigation}
-                    onChange={(e) => setNewPlot({ ...newPlot, irrigation: e.target.value })}
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#15803D] bg-white"
-                  >
-                    <option>Drip System</option>
-                    <option>Sprinkler</option>
-                    <option>Flood / Furrow</option>
-                    <option>Rainfed</option>
-                  </select>
-                </div>
+                <input
+                  type="text"
+                  value={editFieldForm.city}
+                  onChange={(e) => setEditFieldForm((p) => ({ ...p, city: e.target.value }))}
+                  placeholder="City / Village"
+                  className="rounded-lg border border-slate-200 px-3 py-2 outline-none focus:border-[#15803D]"
+                />
+                <input
+                  type="text"
+                  value={editFieldForm.district}
+                  onChange={(e) => setEditFieldForm((p) => ({ ...p, district: e.target.value }))}
+                  placeholder="District"
+                  className="rounded-lg border border-slate-200 px-3 py-2 outline-none focus:border-[#15803D]"
+                />
               </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingField(null)}
+                className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSavingFieldEdit}
+                className="px-4 py-2 rounded-lg bg-[#15803D] text-white text-xs font-semibold cursor-pointer"
+              >
+                {isSavingFieldEdit ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
-              <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAddPlotModal(false)}
-                  className="px-3.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 font-medium cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-1.5 rounded-lg bg-[#15803D] text-white font-medium hover:bg-[#14532D] cursor-pointer"
-                >
-                  Save Plot
-                </button>
-              </div>
-            </form>
+      {/* Delete Field Confirmation Modal */}
+      {fieldToDelete && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 max-w-sm w-full p-6 space-y-4 shadow-xl">
+            <h3 className="text-base font-bold text-rose-900">Delete Field?</h3>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Are you sure you want to delete <strong>{fieldToDelete.field_name}</strong>? This will remove this field and its saved boundary, without affecting your other fields or account.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setFieldToDelete(null)}
+                className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDeleteField}
+                disabled={isDeletingField}
+                className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer"
+              >
+                {isDeletingField ? 'Deleting...' : 'Delete Field'}
+              </button>
+            </div>
           </div>
+        </div>
+      )}
+
+      {/* Farm Holding Details Modal */}
+      {showFarmModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveFarmDetails}
+            className="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-6 space-y-4 shadow-xl"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-base font-bold text-[#14532D]">Edit Farm Holding Details</h3>
+              <button type="button" onClick={() => setShowFarmModal(false)} className="cursor-pointer">
+                <X className="w-4 h-4 text-slate-500" />
+              </button>
+            </div>
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Farm Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={farmForm.farmName}
+                  onChange={(e) => setFarmForm((p) => ({ ...p, farmName: e.target.value }))}
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 outline-none focus:border-[#15803D]"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Village / Locality</label>
+                  <input
+                    type="text"
+                    value={farmForm.village}
+                    onChange={(e) => setFarmForm((p) => ({ ...p, village: e.target.value }))}
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 outline-none focus:border-[#15803D]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">District</label>
+                  <input
+                    type="text"
+                    value={farmForm.district}
+                    onChange={(e) => setFarmForm((p) => ({ ...p, district: e.target.value }))}
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 outline-none focus:border-[#15803D]"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Soil Type</label>
+                  <select
+                    value={farmForm.soilType}
+                    onChange={(e) => setFarmForm((p) => ({ ...p, soilType: e.target.value }))}
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 outline-none focus:border-[#15803D]"
+                  >
+                    {SOIL_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt}>{opt}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Water Source</label>
+                  <input
+                    type="text"
+                    value={farmForm.waterSource}
+                    onChange={(e) => setFarmForm((p) => ({ ...p, waterSource: e.target.value }))}
+                    placeholder="e.g., Borewell, Canal"
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 outline-none focus:border-[#15803D]"
+                  />
+                </div>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowFarmModal(false)}
+                className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSavingFarm}
+                className="px-4 py-2 rounded-lg bg-[#15803D] text-white text-xs font-semibold cursor-pointer"
+              >
+                {isSavingFarm ? 'Saving...' : 'Save Farm'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>
