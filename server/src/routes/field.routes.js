@@ -94,7 +94,10 @@ router.post('/', async (req, res) => {
       });
     }
 
-    const field = await createFieldForFarmer(req.user.id, parsed.data, req.supabaseAccessToken);
+    const field = await createFieldForFarmer(req.user.id, parsed.data, req.supabaseAccessToken, {
+      ...req.user,
+      supabaseAuthUid: req.supabaseAuthUid || null,
+    });
     await ensureFarmerRoleForFieldOwner(req.user, req.supabaseAccessToken);
     const fields = await listFieldsForFarmer(req.user.id, req.supabaseAccessToken);
     const activeField = fields.find((f) => f.is_active) || field;
