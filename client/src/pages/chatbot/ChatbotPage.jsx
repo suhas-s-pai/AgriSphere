@@ -1,23 +1,21 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import { ExternalLink, RefreshCw, Bot, AlertCircle, Navigation, MapPin, Globe, AlertTriangle } from 'lucide-react';
+import { ExternalLink, RefreshCw, Bot, AlertCircle, MapPin, Sprout } from 'lucide-react';
 import { useLocationContext } from '../../context/LocationContext.jsx';
 
 const CHATBOT_URL = 'https://agrisphere-chatbot.onrender.com/';
 
 const ChatbotPage = () => {
   const {
-    source,
+    activeField,
+    hasActiveField,
     latitude,
     longitude,
     city,
     district,
     state,
+    pincode,
     country,
     formattedName,
-    isGps,
-    isManual,
-    isGlobal,
-    permissionStatus,
   } = useLocationContext();
 
   const [isLoading, setIsLoading] = useState(true);
@@ -25,60 +23,56 @@ const ChatbotPage = () => {
   const [iframeKey, setIframeKey] = useState(0);
   const iframeRef = useRef(null);
 
-  // Construct location-aware query params to pass to the deployed chatbot
+  const hasCoords = Boolean(hasActiveField && latitude != null && longitude != null);
+
+  // Construct active-field-aware query params to pass to the deployed chatbot
   const targetChatbotUrl = useMemo(() => {
     const params = new URLSearchParams();
-    if (isGps && latitude != null && longitude != null) {
-      params.set('source', 'gps');
-      params.set('lat', latitude.toString());
-      params.set('lng', longitude.toString());
+    if (hasCoords && activeField) {
+      params.set('source', 'field');
+      params.set('fieldId', String(activeField.id));
+      params.set('fieldName', activeField.field_name);
+      params.set('lat', String(latitude));
+      params.set('lng', String(longitude));
       if (city) params.set('city', city);
       if (district) params.set('district', district);
       if (state) params.set('state', state);
+      if (pincode) params.set('pincode', pincode);
       if (country) params.set('country', country);
+      if (activeField.crop_name) params.set('cropName', activeField.crop_name);
+      if (activeField.area_acres != null) params.set('areaAcres', String(activeField.area_acres));
       params.set('locationName', formattedName);
-    } else if (isManual && formattedName) {
-      params.set('source', 'manual');
-      if (latitude != null && longitude != null) {
-        params.set('lat', latitude.toString());
-        params.set('lng', longitude.toString());
-      }
-      if (city) params.set('city', city);
-      if (district) params.set('district', district);
-      if (state) params.set('state', state);
-      if (country) params.set('country', country);
-      params.set('locationName', formattedName);
-    } else if (isGlobal) {
-      params.set('source', 'global');
-      params.set('locationName', 'Global Mode');
     }
     const queryString = params.toString();
     return queryString ? `${CHATBOT_URL}?${queryString}` : CHATBOT_URL;
-  }, [isGps, isManual, isGlobal, latitude, longitude, city, district, state, country, formattedName]);
+  }, [hasCoords, activeField, latitude, longitude, city, district, state, pincode, country, formattedName]);
 
-  // Synchronize location update via postMessage to iframe
+  // Synchronize active-field location & crop context via postMessage to iframe
   const sendLocationSyncMessage = useCallback(() => {
     if (iframeRef.current && iframeRef.current.contentWindow) {
       iframeRef.current.contentWindow.postMessage(
         {
           type: 'AGRISPHERE_LOCATION_SYNC',
           payload: {
-            source,
-            latitude: isGps || isManual ? latitude : null,
-            longitude: isGps || isManual ? longitude : null,
+            source: hasCoords ? 'field' : 'none',
+            fieldId: activeField?.id || null,
+            fieldName: activeField?.field_name || null,
+            latitude: hasCoords ? latitude : null,
+            longitude: hasCoords ? longitude : null,
             city,
             district,
             state,
+            pincode,
             country,
+            cropName: activeField?.crop_name || null,
+            areaAcres: activeField?.area_acres ?? null,
             formattedName,
-            isGlobal,
-            permissionStatus,
           },
         },
         '*'
       );
     }
-  }, [source, latitude, longitude, city, district, state, country, formattedName, isGlobal, permissionStatus, isGps, isManual]);
+  }, [hasCoords, activeField, latitude, longitude, city, district, state, pincode, country, formattedName]);
 
   useEffect(() => {
     sendLocationSyncMessage();
@@ -106,29 +100,24 @@ const ChatbotPage = () => {
             <span>AI Assistant Online</span>
           </div>
 
-          {/* Centralized Location Context Indicator for Chatbot */}
+          {/* Active Field Context Indicator for Chatbot */}
           <div className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-md border border-slate-200 bg-white text-slate-700">
-            {isGps ? (
-              <>
-                <Navigation className="w-3.5 h-3.5 text-[#15803D]" />
-                <span className="font-semibold text-[#14532D]">GPS Context:</span>
-                <span className="truncate max-w-[180px] sm:max-w-none">{formattedName}</span>
-              </>
-            ) : isManual ? (
+            {hasCoords && activeField ? (
               <>
                 <MapPin className="w-3.5 h-3.5 text-[#15803D]" />
-                <span className="font-semibold text-[#14532D]">Location:</span>
-                <span className="truncate max-w-[180px] sm:max-w-none">{formattedName}</span>
-              </>
-            ) : isGlobal ? (
-              <>
-                <Globe className="w-3.5 h-3.5 text-slate-500" />
-                <span className="font-semibold text-slate-700">Global Context (All Regions)</span>
+                <span className="font-semibold text-[#14532D]">Active Field:</span>
+                <span className="truncate max-w-[220px] sm:max-w-none">{formattedName}</span>
+                {activeField.crop_name && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#15803D] bg-[#DCFCE7] px-1.5 py-0.5 rounded">
+                    <Sprout className="w-3 h-3" />
+                    {activeField.crop_name}
+                  </span>
+                )}
               </>
             ) : (
               <>
-                <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-                <span className="text-amber-800">Location Denied (General Mode)</span>
+                <AlertCircle className="w-3.5 h-3.5 text-amber-600" />
+                <span className="text-amber-800">No active field selected</span>
               </>
             )}
           </div>

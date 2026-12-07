@@ -204,9 +204,10 @@ export function calculateFertilizerDose({ cropKey, nVal, pVal, kVal, phVal, area
 /**
  * Persist soil test report locally
  */
-export function saveSoilReport(report) {
+export function saveSoilReport(report, fieldId = null) {
   try {
-    localStorage.setItem(SOIL_STORAGE_KEY, JSON.stringify({ ...report, savedAt: new Date().toISOString() }));
+    const key = fieldId ? `${SOIL_STORAGE_KEY}_${fieldId}` : SOIL_STORAGE_KEY;
+    localStorage.setItem(key, JSON.stringify({ ...report, fieldId: fieldId || null, savedAt: new Date().toISOString() }));
     return true;
   } catch (e) {
     console.warn('Failed to save soil test report:', e);
@@ -217,9 +218,10 @@ export function saveSoilReport(report) {
 /**
  * Load stored soil test report
  */
-export function loadSoilReport() {
+export function loadSoilReport(fieldId = null) {
   try {
-    const raw = localStorage.getItem(SOIL_STORAGE_KEY);
+    const key = fieldId ? `${SOIL_STORAGE_KEY}_${fieldId}` : SOIL_STORAGE_KEY;
+    const raw = localStorage.getItem(key);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;

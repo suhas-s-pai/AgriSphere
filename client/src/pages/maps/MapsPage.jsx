@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   MapPin,
   Search,
@@ -16,6 +16,7 @@ import {
 import LeafletMap from '../../components/common/LeafletMap.jsx';
 import { useLocationContext } from '../../context/LocationContext.jsx';
 import { calculateDistanceKm } from '../../services/marketService.js';
+import { findNearbyAgriculturalPlaces } from '../../services/nearbyPlacesService.js';
 
 // Verified Agricultural Public Infrastructure Directory
 const verifiedAgriLocations = [
@@ -156,26 +157,67 @@ const categories = [
 ];
 
 const MapsPage = () => {
-  const { latitude, longitude, formattedName, isGps, isGlobal } = useLocationContext();
+  const { activeField, hasActiveField, latitude, longitude, formattedName } = useLocationContext();
 
   const [activeCategory, setActiveCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPlace, setSelectedPlace] = useState(null);
+  const [discoveredPlaces, setDiscoveredPlaces] = useState([]);
+  const [nearbyStatus, setNearbyStatus] = useState('');
 
-  const hasCoords = latitude != null && longitude != null;
+  const hasCoords = Boolean(hasActiveField && latitude != null && longitude != null);
 
-  // Compute geographical distance to each verified point
+  useEffect(() => {
+    setSelectedPlace(null);
+    setDiscoveredPlaces([]);
+    if (!hasCoords) {
+      setNearbyStatus('Select a registered field to discover nearby agricultural services.');
+      return;
+    }
+    let active = true;
+    setNearbyStatus(`Searching OpenStreetMap for nearby agricultural services near ${activeField?.field_name || formattedName}...`);
+    findNearbyAgriculturalPlaces(latitude, longitude, 30, 'all')
+      .then((items) => {
+        if (!active) return;
+        setDiscoveredPlaces(items || []);
+        setNearbyStatus(
+          items?.length
+            ? `Found ${items.length} nearby mapped agricultural services within 30 km of ${activeField?.field_name || formattedName}.`
+            : `No mapped agricultural services found in OpenStreetMap within 30 km of ${activeField?.field_name || formattedName}.`
+        );
+      })
+      .catch(() => {
+        if (!active) return;
+        setNearbyStatus('Live OpenStreetMap service discovery is temporarily unavailable.');
+      });
+    return () => {
+      active = false;
+    };
+  }, [hasCoords, latitude, longitude, activeField?.id, activeField?.field_name, formattedName]);
+
+  // Compute geographical distance to each nearby point from activeField
   const placesWithDistance = useMemo(() => {
-    return verifiedAgriLocations.map((item) => {
-      const distance = hasCoords
-        ? calculateDistanceKm(latitude, longitude, item.position[0], item.position[1])
-        : null;
-      return { ...item, distance };
-    }).sort((a, b) => {
-      if (a.distance != null && b.distance != null) return a.distance - b.distance;
-      return 0;
-    });
-  }, [hasCoords, latitude, longitude]);
+    const curatedNearby = verifiedAgriLocations
+      .map((item) => {
+        const distance = hasCoords
+          ? calculateDistanceKm(latitude, longitude, item.position[0], item.position[1])
+          : null;
+        return { ...item, distance };
+      })
+      .filter((item) => !hasCoords || (item.distance != null && item.distance <= 100));
+
+    const combined = [...discoveredPlaces, ...curatedNearby];
+    const unique = combined.filter(
+      (item, idx, all) =>
+        all.findIndex(
+          (x) =>
+            (x.id && x.id === item.id) ||
+            (x.title || '').toLowerCase() === (item.title || '').toLowerCase()
+        ) === idx
+    );
+
+    return unique.sort((a, b) => (a.distance ?? 99999) - (b.distance ?? 99999));
+  }, [hasCoords, latitude, longitude, discoveredPlaces]);
 
   const filteredLocations = useMemo(() => {
     return placesWithDistance.filter((place) => {
@@ -207,21 +249,21 @@ const MapsPage = () => {
     if (hasCoords) {
       list.unshift({
         id: 'user_active_location',
-        title: `📍 Your Active Location (${formattedName})`,
-        type: isGps ? 'Current GPS Location' : 'Selected Location',
+        title: `Active Field: ${activeField?.field_name || formattedName}`,
+        type: 'Selected Agricultural Field',
         position: [latitude, longitude],
         color: '#0284C7',
-        description: `Coordinates: ${latitude.toFixed(4)}°N, ${longitude.toFixed(4)}°E`,
+        description: nearbyStatus || formattedName,
       });
     }
 
     return list;
-  }, [filteredLocations, hasCoords, latitude, longitude, formattedName, isGps]);
+  }, [filteredLocations, hasCoords, latitude, longitude, activeField?.field_name, formattedName, nearbyStatus]);
 
   const mapCenter = useMemo(() => {
     if (selectedPlace) return selectedPlace.position;
     if (hasCoords) return [latitude, longitude];
-    return verifiedAgriLocations[0].position;
+    return [20.5937, 78.9629];
   }, [selectedPlace, hasCoords, latitude, longitude]);
 
   return (

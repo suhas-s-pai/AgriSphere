@@ -53,26 +53,48 @@ export const LocationProvider = ({ children }) => {
   });
 
   const isMountedRef = useRef(true);
+  const weatherRequestIdRef = useRef(0);
+  const weatherAbortRef = useRef(null);
+  const weatherCacheRef = useRef(new Map());
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
+      if (weatherAbortRef.current) weatherAbortRef.current.abort();
     };
   }, []);
 
   // Fetch Open-Meteo weather strictly for the active field's coordinates
-  const fetchWeather = useCallback(async (lat, lng, locationLabel) => {
+  const fetchWeather = useCallback(async (lat, lng, locationLabel, fieldId = null, { forceRefresh = false } = {}) => {
     if (lat == null || lng == null) {
+      if (weatherAbortRef.current) weatherAbortRef.current.abort();
       setWeatherData(null);
       setWeatherError(null);
       return;
     }
 
+    const cacheKey = `${fieldId || 'field'}:${Number(lat).toFixed(5)}:${Number(lng).toFixed(5)}`;
+    const cached = weatherCacheRef.current.get(cacheKey);
+    if (!forceRefresh && cached && Date.now() - cached.ts < 5 * 60 * 1000) {
+      setWeatherData(cached.data);
+      setWeatherError(null);
+      setIsWeatherLoading(false);
+      return;
+    }
+
+    if (weatherAbortRef.current) {
+      weatherAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    weatherAbortRef.current = controller;
+    const reqId = ++weatherRequestIdRef.current;
+
+    // Clear stale weather from previous field immediately while fetching new field weather
+    setWeatherData(null);
     setIsWeatherLoading(true);
     setWeatherError(null);
 
     try {
-      const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 8000);
 
       const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,precipitation&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset,uv_index_max&timezone=auto`;
@@ -85,7 +107,7 @@ export const LocationProvider = ({ children }) => {
       }
 
       const data = await response.json();
-      if (!isMountedRef.current) return;
+      if (!isMountedRef.current || reqId !== weatherRequestIdRef.current) return;
 
       const currentWmo = parseWmoCode(data.current?.weather_code);
       const temp = Math.round(data.current?.temperature_2m ?? 0);
@@ -141,8 +163,9 @@ export const LocationProvider = ({ children }) => {
         }
       }
 
-      setWeatherData({
+      const parsedWeather = {
         isGlobal: false,
+        fieldId: fieldId || null,
         temp: `${temp}°C`,
         temperature: temp,
         condition: currentWmo.condition,
@@ -162,13 +185,15 @@ export const LocationProvider = ({ children }) => {
         locationLabel: locationLabel || `${lat.toFixed(2)}°, ${lng.toFixed(2)}°`,
         forecast: forecastDays,
         hourly,
-      });
+      };
+      weatherCacheRef.current.set(cacheKey, { ts: Date.now(), data: parsedWeather });
+      setWeatherData(parsedWeather);
     } catch (err) {
-      if (!isMountedRef.current) return;
+      if (!isMountedRef.current || reqId !== weatherRequestIdRef.current || err?.name === 'AbortError') return;
       console.warn('Weather fetch error:', err);
       setWeatherError('Weather data temporarily unavailable.');
     } finally {
-      if (isMountedRef.current) setIsWeatherLoading(false);
+      if (isMountedRef.current && reqId === weatherRequestIdRef.current) setIsWeatherLoading(false);
     }
   }, []);
 
@@ -250,7 +275,7 @@ export const LocationProvider = ({ children }) => {
       const label = [activeField.field_name, activeField.district || activeField.city]
         .filter(Boolean)
         .join(' · ');
-      fetchWeather(activeField.latitude, activeField.longitude, label);
+      fetchWeather(activeField.latitude, activeField.longitude, label, activeField.id);
     } else {
       setWeatherData(null);
       setWeatherError(null);
@@ -418,7 +443,7 @@ export const LocationProvider = ({ children }) => {
 
   const refreshLocation = useCallback(() => {
     if (hasActiveField) {
-      fetchWeather(activeField.latitude, activeField.longitude, formattedName);
+      fetchWeather(activeField.latitude, activeField.longitude, formattedName, activeField.id, { forceRefresh: true });
     }
   }, [hasActiveField, activeField, formattedName, fetchWeather]);
 

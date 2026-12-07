@@ -81,8 +81,8 @@ const CropsPage = () => {
     ? 'All India / Regional Overview'
     : district || city || state || formattedName;
 
-  const userLat = latitude ?? 15.8497;
-  const userLng = longitude ?? 74.4977;
+  const userLat = latitude ?? 20.5937;
+  const userLng = longitude ?? 78.9629;
   const hasUserCoords = latitude != null && longitude != null;
 
   // Count crops per category for clear farmer navigation

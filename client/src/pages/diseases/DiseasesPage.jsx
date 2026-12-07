@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Bug,
@@ -54,7 +54,7 @@ const ImageWithFallback = ({ src, fallbackSrc, alt, className }) => {
 };
 
 const DiseasesPage = () => {
-  const { state, district, isGlobal } = useLocationContext();
+  const { activeField, state, district, isGlobal } = useLocationContext();
 
   // Main filters & tabs
   const [activeTab, setActiveTab] = useState('All'); // 'All' | 'Disease' | 'Pest'
@@ -69,6 +69,23 @@ const DiseasesPage = () => {
   const [idCrop, setIdCrop] = useState('Rice');
   const [primaryIssueId, setPrimaryIssueId] = useState('rice-leaf-blast');
   const [compareIssueId, setCompareIssueId] = useState('rice-bacterial-leaf-blight');
+
+  useEffect(() => {
+    if (!activeField?.crop_name) {
+      setSelectedCrop('All');
+      return;
+    }
+    const cropLower = activeField.crop_name.toLowerCase();
+    const matched = VERIFIED_PATHOLOGY_CATALOG.find(
+      (i) => i.crop && (i.crop.toLowerCase().includes(cropLower) || cropLower.includes(i.crop.toLowerCase()))
+    );
+    if (matched?.crop) {
+      setSelectedCrop(matched.crop);
+      setIdCrop(matched.crop);
+    } else {
+      setSelectedCrop('All');
+    }
+  }, [activeField?.id, activeField?.crop_name]);
 
   // Photo screening state
   const [selectedFile, setSelectedFile] = useState(null);

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
   ShoppingCart,
   Search,
@@ -176,10 +176,14 @@ const MarketplacePage = () => {
   const userLat = hasCoordinates ? Number(latitude) : null;
   const userLng = hasCoordinates ? Number(longitude) : null;
 
+  const buyerReqSeqRef = useRef(0);
+  const storeReqSeqRef = useRef(0);
+
   // =========================================================================
   // 1. FETCH BUYERS & PROFIT CALCULATIONS
   // =========================================================================
   const fetchNearbyBuyers = useCallback(async () => {
+    const seq = ++buyerReqSeqRef.current;
     if (!hasCoordinates || userLat == null || userLng == null) {
       setDiscoveryData({ buyers: [], recommendation: null, totalMatches: 0 });
       setLoadingBuyers(false);
@@ -206,6 +210,7 @@ const MarketplacePage = () => {
       };
 
       const res = await buyerApi.discoverBuyers(params);
+      if (seq !== buyerReqSeqRef.current) return;
       if (res.data?.status === 'success') {
         const payload = res.data.data;
         setDiscoveryData({
@@ -215,9 +220,12 @@ const MarketplacePage = () => {
         });
       }
     } catch (err) {
+      if (seq !== buyerReqSeqRef.current) return;
       console.warn('Failed to discover buyers:', err);
     } finally {
-      setLoadingBuyers(false);
+      if (seq === buyerReqSeqRef.current) {
+        setLoadingBuyers(false);
+      }
     }
   }, [
     sellingCrop,
@@ -243,6 +251,7 @@ const MarketplacePage = () => {
   // 2. FETCH STORE PRODUCTS & SHOPS (BUY INPUTS MODE)
   // =========================================================================
   const loadMarketplaceData = useCallback(async () => {
+    const seq = ++storeReqSeqRef.current;
     if (!hasCoordinates || userLat == null || userLng == null) {
       setProducts([]);
       setShops([]);
@@ -272,6 +281,7 @@ const MarketplacePage = () => {
         productApi.listProducts(productParams),
         shopApi.listShops(shopParams),
       ]);
+      if (seq !== storeReqSeqRef.current) return;
 
       if (prodRes.data?.status === 'success') {
         const rawProducts = prodRes.data.data || [];
@@ -292,9 +302,12 @@ const MarketplacePage = () => {
         setShops(shopRes.data.data || []);
       }
     } catch (err) {
+      if (seq !== storeReqSeqRef.current) return;
       console.warn('Backend store fetch error:', err);
     } finally {
-      setLoadingStore(false);
+      if (seq === storeReqSeqRef.current) {
+        setLoadingStore(false);
+      }
     }
   }, [selectedCategory, searchQuery, radiusFilter, sortBy, inStockOnly, userLat, userLng]);
 

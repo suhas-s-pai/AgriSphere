@@ -38,7 +38,9 @@ const MarketPage = () => {
   const [marketDiscoveryStatus, setMarketDiscoveryStatus] = useState('');
 
   useEffect(() => {
-    if (latitude == null || longitude == null) { setDiscoveredMarkets([]); setMarketDiscoveryStatus('Enable GPS or choose a location to discover nearby markets.'); return; }
+    setDiscoveredMarkets([]);
+    setSelectedMarketId(null);
+    if (latitude == null || longitude == null) { setMarketDiscoveryStatus('Select a registered field to discover nearby markets.'); return; }
     let active = true;
     setMarketDiscoveryStatus('Searching for mapped markets and wholesale places within 30 km…');
     findNearbyAgriculturalPlaces(latitude, longitude, 30, 'markets')

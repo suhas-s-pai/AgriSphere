@@ -161,6 +161,7 @@ const farmingCalculators = [
 
 const ToolsPage = () => {
   const {
+    activeField,
     latitude,
     longitude,
     city,
@@ -180,11 +181,12 @@ const ToolsPage = () => {
   const [discoveredDealers, setDiscoveredDealers] = useState([]);
   const [discoveryStatus, setDiscoveryStatus] = useState('');
 
-  // Discover mapped agricultural suppliers around the farmer's selected/GPS location.
+  // Discover mapped agricultural suppliers around the active field's coordinates.
   useEffect(() => {
+    setDiscoveredDealers([]);
+    setSelectedDealer(null);
     if (latitude == null || longitude == null) {
-      setDiscoveredDealers([]);
-      setDiscoveryStatus('Enable GPS or choose a location to find nearby providers.');
+      setDiscoveryStatus('Select a registered field to find nearby providers.');
       return;
     }
     let active = true;
@@ -195,8 +197,8 @@ const ToolsPage = () => {
     return () => { active = false; };
   }, [latitude, longitude]);
 
-  const userLat = latitude ?? 15.8497;
-  const userLng = longitude ?? 74.4977;
+  const userLat = latitude ?? 20.5937;
+  const userLng = longitude ?? 78.9629;
   const hasUserCoords = latitude != null && longitude != null;
 
   // Compute live distance from active user coordinates
@@ -592,6 +594,7 @@ const ToolsPage = () => {
       {activeCalculator && (
         <CalculatorModal
           type={activeCalculator}
+          activeField={activeField}
           onClose={() => setActiveCalculator(null)}
         />
       )}
@@ -600,9 +603,9 @@ const ToolsPage = () => {
 };
 
 // Reusable Calculator Modal
-function CalculatorModal({ type, onClose }) {
+function CalculatorModal({ type, activeField, onClose }) {
   const [values, setValues] = useState({
-    area: 1,
+    area: activeField?.area_acres != null ? Number(activeField.area_acres) : 1,
     seedRate: 20,
     plants: 100,
     waterPerPlant: 5,

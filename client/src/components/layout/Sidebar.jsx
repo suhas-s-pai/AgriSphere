@@ -250,6 +250,22 @@ const Sidebar = ({ isMobileOpen, onCloseMobile, isCollapsed, onToggleCollapse })
                             <Plus className="w-3.5 h-3.5 shrink-0" />
                             <span>Add New Field</span>
                           </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigate('/ai-chatbot');
+                              if (onCloseMobile) onCloseMobile();
+                            }}
+                            className={`w-full flex items-center gap-1.5 px-2 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                              location.pathname.startsWith('/ai-chatbot')
+                                ? 'bg-[#DCFCE7] text-[#14532D]'
+                                : 'text-[#15803D] hover:bg-[#DCFCE7]/60'
+                            }`}
+                          >
+                            <Bot className="w-3.5 h-3.5 shrink-0" />
+                            <span>AI Chatbot</span>
+                          </button>
                         </div>
                       )}
                   </div>
