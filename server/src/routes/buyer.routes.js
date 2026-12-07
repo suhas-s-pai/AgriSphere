@@ -22,6 +22,7 @@ router.get('/discover', optionalAuth, (req, res) => {
       userLat,
       userLng,
       maxDistanceKm,
+      nationwide,
       baseFare,
       ratePerKm,
       loadingPerQuintal,
@@ -30,8 +31,16 @@ router.get('/discover', optionalAuth, (req, res) => {
       sortBy = 'net_profit',
     } = req.query;
 
-    const lat = userLat ? Number(userLat) : null;
-    const lng = userLng ? Number(userLng) : null;
+    const lat = userLat != null && userLat !== '' && !Number.isNaN(Number(userLat)) ? Number(userLat) : null;
+    const lng = userLng != null && userLng !== '' && !Number.isNaN(Number(userLng)) ? Number(userLng) : null;
+    const isNationwide = nationwide === 'true' || maxDistanceKm === 'all';
+    const effectiveMaxDistanceKm = isNationwide
+      ? null
+      : maxDistanceKm != null && maxDistanceKm !== '' && !Number.isNaN(Number(maxDistanceKm))
+      ? Number(maxDistanceKm)
+      : lat != null && lng != null
+      ? 30
+      : null;
 
     const transportSettings = {
       baseFare: baseFare != null ? Number(baseFare) : undefined,
@@ -50,7 +59,7 @@ router.get('/discover', optionalAuth, (req, res) => {
       minExpectedPrice: minExpectedPrice ? Number(minExpectedPrice) : null,
       userLat: lat,
       userLng: lng,
-      maxDistanceKm: maxDistanceKm ? Number(maxDistanceKm) : null,
+      maxDistanceKm: effectiveMaxDistanceKm,
       transportSettings,
       sortBy,
     });

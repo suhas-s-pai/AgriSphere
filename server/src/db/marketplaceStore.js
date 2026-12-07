@@ -2505,7 +2505,7 @@ class MarketplaceStore {
       if (!buyer) continue;
 
       const distanceKm = calculateDistanceKm(lat, lng, buyer.latitude, buyer.longitude);
-      if (maxDistanceKm != null && distanceKm != null && distanceKm > Number(maxDistanceKm)) {
+      if (maxDistanceKm != null && (distanceKm == null || distanceKm > Number(maxDistanceKm))) {
         continue;
       }
 

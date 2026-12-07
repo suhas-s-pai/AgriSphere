@@ -193,7 +193,7 @@ const ToolsPage = () => {
     setDiscoveryStatus('Searching OpenStreetMap for nearby farm equipment providers…');
     findNearbyAgriculturalPlaces(latitude, longitude, 30, 'equipment')
       .then((items) => { if (active) { setDiscoveredDealers(items); setDiscoveryStatus(items.length ? `Found ${items.length} mapped providers within 30 km. Listings depend on OpenStreetMap coverage.` : 'No mapped providers found within 30 km. Try a larger radius or check the map.'); } })
-      .catch(() => { if (active) setDiscoveryStatus('Nearby directory is temporarily unavailable. Existing directory entries are still shown.'); });
+      .catch(() => { if (active) setDiscoveryStatus('Live nearby provider search is temporarily unavailable.'); });
     return () => { active = false; };
   }, [latitude, longitude]);
 
@@ -201,19 +201,12 @@ const ToolsPage = () => {
   const userLng = longitude ?? 78.9629;
   const hasUserCoords = latitude != null && longitude != null;
 
-  // Compute live distance from active field coordinates (strictly within 30 km)
+  // Compute live distance from active field coordinates (strictly OpenStreetMap within 30 km)
   const equipmentDealersWithDistances = useMemo(() => {
-    const curatedAll = baseEquipmentDealers.map((item) => ({
-      ...item,
-      distanceKm: hasUserCoords ? calculateDistanceKm(userLat, userLng, item.position[0], item.position[1]) : null,
-      source: 'AgriSphere curated directory',
-    }));
-    const curated = curatedAll.filter((item) => hasUserCoords && item.distanceKm != null && item.distanceKm <= 30);
     const nearbyDiscovered = (discoveredDealers || []).filter(
-      (item) => !hasUserCoords || (item.distanceKm != null && item.distanceKm <= 30)
+      (item) => hasUserCoords && item.distanceKm != null && item.distanceKm <= 30
     );
-    const combined = [...nearbyDiscovered, ...curated];
-    const unique = combined.filter((item, index, all) => all.findIndex((x) =>
+    const unique = nearbyDiscovered.filter((item, index, all) => all.findIndex((x) =>
       (x.id && x.id === item.id) || (x.title || x.name || '').toLowerCase() === (item.title || item.name || '').toLowerCase()
     ) === index);
 
@@ -227,7 +220,7 @@ const ToolsPage = () => {
         district,
         source: 'OpenStreetMap',
         returnedCount: unique.length,
-        filteredOutCurated: curatedAll.length - curated.length,
+        filteredOutCount: (discoveredDealers || []).length - unique.length,
       });
     }
 
