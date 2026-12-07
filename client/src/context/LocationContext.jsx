@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { reverseGeocode, searchPlaces } from '../services/geocodingService.js';
 import { fieldApi } from '../services/api.js';
 import { useAuth } from './AuthContext.jsx';
+import { getFieldCoordinates, resolveActiveField } from '../utils/activeField.js';
 
 export const PRESET_REGIONS = [];
 
@@ -56,6 +57,8 @@ export const LocationProvider = ({ children }) => {
   const weatherRequestIdRef = useRef(0);
   const weatherAbortRef = useRef(null);
   const weatherCacheRef = useRef(new Map());
+  const fieldsRequestIdRef = useRef(0);
+  const activationRequestIdRef = useRef(0);
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
@@ -199,6 +202,7 @@ export const LocationProvider = ({ children }) => {
 
   // Load farmer's registered fields ONLY when authenticated and face-verified
   const reloadFields = useCallback(async () => {
+    const requestId = ++fieldsRequestIdRef.current;
     if (!isAuthenticated || !faceVerifiedForSession) {
       setFields([]);
       setActiveField(null);
@@ -209,9 +213,12 @@ export const LocationProvider = ({ children }) => {
     }
 
     setFieldsLoading(true);
+    setFieldsInitialized(false);
+    setActiveField(null);
     setFieldsError(null);
     try {
       const res = await fieldApi.listFields();
+      if (requestId !== fieldsRequestIdRef.current) return [];
       const data = res?.data?.data || {};
       const nextFields = Array.isArray(data.fields) ? data.fields : [];
 
@@ -226,12 +233,7 @@ export const LocationProvider = ({ children }) => {
 
       // Restore previously selected field if it belongs to this authenticated user,
       // otherwise use backend activeField or automatically select the first registered field.
-      const nextActive =
-        (savedSelectedId && nextFields.find((f) => f.id === savedSelectedId)) ||
-        (data.activeField && nextFields.find((f) => f.id === data.activeField.id)) ||
-        nextFields.find((f) => f.is_active) ||
-        nextFields[0] ||
-        null;
+      const nextActive = resolveActiveField(nextFields, savedSelectedId, data.activeField);
 
       if (nextActive?.id) {
         try {
@@ -242,20 +244,20 @@ export const LocationProvider = ({ children }) => {
         }
       }
 
-      if (!isMountedRef.current) return nextFields;
+      if (!isMountedRef.current || requestId !== fieldsRequestIdRef.current) return nextFields;
       setFields(nextFields);
       setActiveField(nextActive);
       setFieldCount(nextFields.length);
       setFieldsInitialized(true);
       return nextFields;
     } catch (err) {
-      if (!isMountedRef.current) return [];
+      if (!isMountedRef.current || requestId !== fieldsRequestIdRef.current) return [];
       // Do NOT treat a database/network failure as zero fields
       setFieldsError(err?.response?.data?.message || 'Unable to load your registered fields from the database.');
       setFieldsInitialized(true);
       return [];
     } finally {
-      if (isMountedRef.current) setFieldsLoading(false);
+      if (isMountedRef.current && requestId === fieldsRequestIdRef.current) setFieldsLoading(false);
     }
   }, [isAuthenticated, faceVerifiedForSession, setFieldCount]);
 
@@ -283,6 +285,7 @@ export const LocationProvider = ({ children }) => {
   }, [isAuthenticated, faceVerifiedForSession, activeField, fetchWeather]);
 
   const clearSessionLocation = useCallback(() => {
+    activationRequestIdRef.current += 1;
     try {
       localStorage.removeItem(SELECTED_FIELD_SESSION_KEY);
       sessionStorage.removeItem(SELECTED_FIELD_SESSION_KEY);
@@ -297,24 +300,59 @@ export const LocationProvider = ({ children }) => {
   }, []);
 
   const selectActiveField = useCallback(async (fieldId) => {
+    const selectedField = fields.find((field) => String(field.id) === String(fieldId));
+    if (!selectedField) throw new Error('Selected field is not in the registered fields list.');
     // Clear field-specific cached data when switching fields
     try {
       localStorage.removeItem('agrisphere_soil_test_v1');
       localStorage.removeItem('agrisphere_registered_farm_v1');
-      localStorage.setItem(SELECTED_FIELD_SESSION_KEY, fieldId);
-      sessionStorage.setItem(SELECTED_FIELD_SESSION_KEY, fieldId);
     } catch {
       // ignore
     }
-    const res = await fieldApi.activateField(fieldId);
+    const previousField = activeField;
+    let previousPersistedFieldId = null;
+    try {
+      previousPersistedFieldId =
+        localStorage.getItem(SELECTED_FIELD_SESSION_KEY) ||
+        sessionStorage.getItem(SELECTED_FIELD_SESSION_KEY);
+    } catch {
+      // ignore storage read failures
+    }
+    const requestId = ++activationRequestIdRef.current;
+    setActiveField(selectedField);
+    const res = await fieldApi.activateField(fieldId).catch((error) => {
+      if (requestId === activationRequestIdRef.current) {
+        setActiveField(previousField);
+        try {
+          const rollbackFieldId = previousField?.id || previousPersistedFieldId;
+          if (rollbackFieldId) {
+            localStorage.setItem(SELECTED_FIELD_SESSION_KEY, rollbackFieldId);
+            sessionStorage.setItem(SELECTED_FIELD_SESSION_KEY, rollbackFieldId);
+          } else {
+            localStorage.removeItem(SELECTED_FIELD_SESSION_KEY);
+            sessionStorage.removeItem(SELECTED_FIELD_SESSION_KEY);
+          }
+        } catch {
+          // ignore storage write failures
+        }
+      }
+      throw error;
+    });
     const data = res?.data?.data || {};
+    if (requestId !== activationRequestIdRef.current) return selectedField;
+    try {
+      localStorage.setItem(SELECTED_FIELD_SESSION_KEY, fieldId);
+      sessionStorage.setItem(SELECTED_FIELD_SESSION_KEY, fieldId);
+    } catch {
+      // ignore storage write failures
+    }
     if (data.fields) {
       setFields(data.fields);
       setFieldCount(data.fields.length);
     }
     if (data.activeField) setActiveField(data.activeField);
     return data.activeField;
-  }, [setFieldCount]);
+  }, [fields, activeField, setFieldCount]);
 
   const addField = useCallback(async (payload) => {
     const res = await fieldApi.createField(payload);
@@ -424,12 +462,11 @@ export const LocationProvider = ({ children }) => {
     });
   }, []);
 
-  const hasActiveField = Boolean(
-    isAuthenticated && faceVerifiedForSession && activeField && activeField.latitude != null
-  );
+  const activeCoordinates = getFieldCoordinates(activeField);
+  const hasActiveField = Boolean(isAuthenticated && faceVerifiedForSession && activeCoordinates);
 
-  const latitude = hasActiveField ? activeField.latitude : null;
-  const longitude = hasActiveField ? activeField.longitude : null;
+  const latitude = hasActiveField ? activeCoordinates.lat : null;
+  const longitude = hasActiveField ? activeCoordinates.lng : null;
   const city = hasActiveField ? activeField.city || null : null;
   const district = hasActiveField ? activeField.district || null : null;
   const state = hasActiveField ? activeField.state || null : null;

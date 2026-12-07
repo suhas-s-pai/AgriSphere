@@ -263,7 +263,7 @@ const MapsPage = () => {
   const mapCenter = useMemo(() => {
     if (selectedPlace) return selectedPlace.position;
     if (hasCoords) return [latitude, longitude];
-    return [20.5937, 78.9629];
+    return null;
   }, [selectedPlace, hasCoords, latitude, longitude]);
 
   return (
@@ -332,14 +332,14 @@ const MapsPage = () => {
             <span>{filteredLocations.length} Verified Points</span>
           </div>
 
-          <LeafletMap
+          {hasCoords ? <LeafletMap
             center={mapCenter}
             zoom={selectedPlace ? 14 : hasCoords ? 11 : 9}
             markers={mapMarkers}
             selectedId={selectedPlace?.id}
             onSelectMarker={(p) => setSelectedPlace(p)}
             height="460px"
-          />
+          /> : <div className="h-[460px] flex items-center justify-center rounded-lg bg-slate-50 text-sm text-slate-500">Select a registered field to center the map and find nearby places.</div>}
 
           <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-[#64748B]">
             <span>Click any marker to view contact, distance, and road navigation</span>

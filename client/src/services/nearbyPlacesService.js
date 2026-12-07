@@ -4,29 +4,45 @@ const OVERPASS_ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
 ];
+const CACHE_TTL_MS = 60_000;
+const queryCache = new Map();
+const inFlight = new Map();
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function queryOverpass(query) {
+  const cached = queryCache.get(query);
+  if (cached && Date.now() - cached.time < CACHE_TTL_MS) return cached.elements;
+  if (inFlight.has(query)) return inFlight.get(query);
+  const request = (async () => {
   let lastError;
   for (const endpoint of OVERPASS_ENDPOINTS) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 18000);
-    try {
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-        body: `data=${encodeURIComponent(query)}`,
-        signal: controller.signal,
-      });
-      if (!response.ok) throw new Error(`OpenStreetMap search failed (${response.status})`);
-      const data = await response.json();
-      return data.elements || [];
-    } catch (error) {
-      lastError = error;
-    } finally {
-      clearTimeout(timer);
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 10_000);
+      try {
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+          body: `data=${encodeURIComponent(query)}`,
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error(`OpenStreetMap search failed (${response.status})`);
+        const data = await response.json();
+        if (!data || !Array.isArray(data.elements)) throw new Error('OpenStreetMap returned an invalid response.');
+        queryCache.set(query, { time: Date.now(), elements: data.elements });
+        return data.elements;
+      } catch (error) {
+        lastError = error;
+        if (attempt === 0) await sleep(350);
+      } finally {
+        clearTimeout(timer);
+      }
     }
   }
   throw lastError || new Error('Nearby places are temporarily unavailable.');
+  })();
+  inFlight.set(query, request);
+  try { return await request; } finally { inFlight.delete(query); }
 }
 
 function elementPosition(item) {
@@ -34,8 +50,17 @@ function elementPosition(item) {
 }
 
 export async function findNearbyAgriculturalPlaces(latitude, longitude, radiusKm = 30, kind = 'markets') {
-  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return [];
-  const radius = Math.max(1000, Math.min(50000, radiusKm * 1000));
+  const isNumericInput = (value) =>
+    (typeof value === 'number' || (typeof value === 'string' && value.trim() !== '')) &&
+    Number.isFinite(Number(value));
+  if (!isNumericInput(latitude) || !isNumericInput(longitude) || !isNumericInput(radiusKm)) return [];
+
+  latitude = Number(latitude);
+  longitude = Number(longitude);
+  radiusKm = Number(radiusKm);
+  if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180 || radiusKm <= 0) return [];
+  radiusKm = Math.min(500, radiusKm);
+  const radius = radiusKm * 1000;
   const selector = kind === 'equipment'
     ? `nwr(around:${radius},${latitude},${longitude})[shop~"^(agrarian|farm|agricultural|garden_centre|garden|hardware|doityourself|seeds|chemical)$"];nwr(around:${radius},${latitude},${longitude})[craft~"^(agricultural_engines|machinery)$"];nwr(around:${radius},${latitude},${longitude})[office~"^(agricultural|company)$"];nwr(around:${radius},${latitude},${longitude})[amenity~"^(marketplace|vehicle_rental)$"];nwr(around:${radius},${latitude},${longitude})[industrial~"^(agricultural|machinery)$"];`
     : `nwr(around:${radius},${latitude},${longitude})[amenity=marketplace];nwr(around:${radius},${latitude},${longitude})[landuse=marketplace];nwr(around:${radius},${latitude},${longitude})[shop~"^(wholesale|farm|agrarian)$"];`;

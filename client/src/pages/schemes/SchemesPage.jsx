@@ -505,8 +505,8 @@ const SchemesPage = () => {
   const [selectedScheme, setSelectedScheme] = useState(null);
   const [showOfficesMap, setShowOfficesMap] = useState(false);
 
-  const userLat = latitude ?? 20.5937;
-  const userLng = longitude ?? 78.9629;
+  const userLat = latitude == null ? null : Number(latitude);
+  const userLng = longitude == null ? null : Number(longitude);
   const hasUserCoords = latitude != null && longitude != null;
 
   // Compute live distances for extension offices
@@ -646,13 +646,13 @@ const SchemesPage = () => {
             </button>
           </div>
 
-          <LeafletMap
+          {hasUserCoords ? <LeafletMap
             center={[userLat, userLng]}
             zoom={11}
             markers={mapMarkers}
             selectedId="user-pin"
             height="300px"
-          />
+          /> : <div className="h-[300px] flex items-center justify-center rounded-lg bg-slate-50 text-sm text-slate-500">Select a registered field to center nearby agriculture offices.</div>}
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 pt-2">
             {officesWithDistances.map((office) => (

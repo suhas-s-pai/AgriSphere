@@ -20,7 +20,6 @@ import LeafletMap from '../../components/common/LeafletMap.jsx';
 import { useLocationContext } from '../../context/LocationContext.jsx';
 import { reverseGeocode, searchPlaces } from '../../services/geocodingService.js';
 
-const DEFAULT_INDIA_CENTER = [20.5937, 78.9629];
 
 function formatAreaValue(value, decimals = 2) {
   return Number(value || 0).toLocaleString('en-IN', {
@@ -88,7 +87,9 @@ const FarmPage = () => {
   const [newPincode, setNewPincode] = useState('');
   const [newCoords, setNewCoords] = useState(null);
   const [mapCenter, setMapCenter] = useState(
-    activeField?.latitude != null ? [activeField.latitude, activeField.longitude] : DEFAULT_INDIA_CENTER
+    activeField?.latitude != null && activeField?.longitude != null
+      ? [Number(activeField.latitude), Number(activeField.longitude)]
+      : null
   );
   const [mapZoom, setMapZoom] = useState(activeField ? 14 : 5);
   const [newPlaceQuery, setNewPlaceQuery] = useState('');
@@ -668,7 +669,7 @@ const FarmPage = () => {
               </div>
             )}
 
-            <LeafletMap
+            {newCoords || mapCenter ? <LeafletMap
               center={newCoords || mapCenter}
               zoom={newCoords ? 16 : mapZoom}
               allowLocationPick
@@ -676,7 +677,7 @@ const FarmPage = () => {
               pickedLocation={newCoords}
               onLocationSelect={handlePickNewMapPoint}
               height="440px"
-            />
+            /> : <div className="h-[420px] flex items-center justify-center rounded-lg bg-slate-50 text-sm text-slate-500">Search for the field location or use GPS to open the map at that location.</div>}
           </div>
         </div>
       )}

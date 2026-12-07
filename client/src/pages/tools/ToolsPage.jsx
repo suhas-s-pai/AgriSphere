@@ -25,102 +25,7 @@ import {
 } from 'lucide-react';
 import LeafletMap from '../../components/common/LeafletMap.jsx';
 import { useLocationContext } from '../../context/LocationContext.jsx';
-import { calculateDistanceKm } from '../../services/marketService.js';
 import { findNearbyAgriculturalPlaces } from '../../services/nearbyPlacesService.js';
-
-// Regional Agricultural Equipment & Custom Hiring Hubs
-const baseEquipmentDealers = [
-  {
-    id: 'jd-belagavi',
-    title: 'John Deere Tractor & Implement Hub',
-    type: 'Tractors & Harvesters',
-    category: 'tractors',
-    dealership: 'Authorised Dealer & Custom Hire',
-    position: [15.8624, 74.5192],
-    color: '#15803D',
-    address: 'Plot 42, Mahantesh Nagar, Belagavi 590016',
-    contact: '+91 831 247 1820',
-    availableEquipment: ['John Deere 5050D (50 HP)', 'Multi-Crop Rotary Tiller', 'Paddy Straw Reaper'],
-    pricingType: 'Rental & Purchase',
-    rate: 'Rent: ₹750 - ₹1,200/hr | Sale Available',
-    description: 'High-power tractor rentals, certified implements, and genuine spare parts with warranty.',
-  },
-  {
-    id: 'mahindra-krishi',
-    title: 'Mahindra Krishi Samriddhi Centre',
-    type: 'Equipment Dealers',
-    category: 'dealers',
-    dealership: 'Sales, Service & Rentals',
-    position: [15.8391, 74.5028],
-    color: '#DC2626',
-    address: 'Near 3rd Railway Gate, Khanapur Road, Belagavi',
-    contact: '+91 831 248 9931',
-    availableEquipment: ['Mahindra Yuvo 575', 'Disc Plough', 'Automatic Seed Drill'],
-    pricingType: 'Purchase & EMI',
-    rate: 'Govt. Subsidized Rates Available',
-    description: 'Complete farm mechanization solutions, demo drives, and finance support for farmers.',
-  },
-  {
-    id: 'vst-tillers',
-    title: 'VST Shakti Tillers & Power Sprayers',
-    type: 'Sprayers & Pumps',
-    category: 'sprayers',
-    dealership: 'Dealer & Service',
-    position: [15.8715, 74.5312],
-    color: '#2563EB',
-    address: 'Auto Nagar Industrial Area, Belagavi',
-    contact: '+91 94481 20455',
-    availableEquipment: ['13 HP Power Tiller', '16L Battery Knapsack Sprayer', '5 HP Solar Water Pump'],
-    pricingType: 'Rental & Purchase',
-    rate: 'Rent: ₹350/day | Sale: ₹12,000+',
-    description: 'Specialized in small-holder farm equipment, horticulture sprayers, and micro-irrigation pump sets.',
-  },
-  {
-    id: 'karnataka-yantra',
-    title: 'Krishi Yantra Dhare Custom Hiring Centre',
-    type: 'Rental Centres',
-    category: 'rental',
-    dealership: 'Government Supported Rental Hub',
-    position: [15.8452, 74.4821],
-    color: '#7C3AED',
-    address: 'APMC Market Yard, Bachi Road, Belagavi',
-    contact: '+91 831 240 5112',
-    availableEquipment: ['Combine Harvester (Paddy/Maize)', 'Laser Land Leveller', 'Rotavator', 'Post Hole Digger'],
-    pricingType: 'Subsidized Rental',
-    rate: 'Subsidized: ₹400 - ₹900/hr',
-    description: 'Karnataka State Agriculture Dept. hiring centre providing affordable machinery for small & marginal farmers.',
-  },
-  {
-    id: 'belagavi-repair',
-    title: 'AgriMech Tractor & Machinery Repair Works',
-    type: 'Repair & Service',
-    category: 'repair',
-    dealership: 'Certified Workshop',
-    position: [15.8288, 74.5105],
-    color: '#D97706',
-    address: 'Udyambag Industrial Estate, Belagavi',
-    contact: '+91 98452 77103',
-    availableEquipment: ['Hydraulic System Repair', 'Engine Overhaul', 'Welding & Blade Sharpening'],
-    pricingType: 'Service & Maintenance',
-    rate: 'Free Diagnostics for Registered Farmers',
-    description: 'Fast breakdown repair, pump motor rewinding, combine harvester maintenance, and on-field emergency visits.',
-  },
-  {
-    id: 'falcon-agro-tools',
-    title: 'Falcon Agro Tools & Drip Hardware',
-    type: 'Cultivators & Tools',
-    category: 'tools',
-    dealership: 'Wholesale & Retail',
-    position: [15.8562, 74.4951],
-    color: '#059669',
-    address: 'Near Old Bus Stand, Khade Bazar, Belagavi',
-    contact: '+91 831 242 3340',
-    availableEquipment: ['Hand Weeders & Cultivators', 'Brush Cutters', 'Chain Saws', 'Drip Lateral Pipes'],
-    pricingType: 'Direct Purchase',
-    rate: 'Wholesale Farm Prices',
-    description: 'Hardware tools, manual weeders, pruning tools, and low-cost farm safety gear.',
-  },
-];
 
 const categoryTabs = [
   { id: 'all', label: 'All Equipment & Hubs' },
@@ -170,6 +75,8 @@ const ToolsPage = () => {
     formattedName,
     isGps,
     isGlobal,
+    fieldsLoading,
+    fieldsInitialized,
   } = useLocationContext();
 
   const [activeTab, setActiveTab] = useState('map'); // 'map' or 'calculators'
@@ -180,31 +87,36 @@ const ToolsPage = () => {
   const [activeCalculator, setActiveCalculator] = useState(null);
   const [discoveredDealers, setDiscoveredDealers] = useState([]);
   const [discoveryStatus, setDiscoveryStatus] = useState('');
+  const [searchRadiusKm, setSearchRadiusKm] = useState(30);
 
   // Discover mapped agricultural suppliers around the active field's coordinates.
   useEffect(() => {
     setDiscoveredDealers([]);
     setSelectedDealer(null);
+    if (fieldsLoading || (!fieldsInitialized && activeField == null)) {
+      setDiscoveryStatus('Loading your registered fields...');
+      return;
+    }
     if (latitude == null || longitude == null) {
       setDiscoveryStatus('Select a registered field to find nearby providers.');
       return;
     }
     let active = true;
     setDiscoveryStatus('Searching OpenStreetMap for nearby farm equipment providers…');
-    findNearbyAgriculturalPlaces(latitude, longitude, 30, 'equipment')
-      .then((items) => { if (active) { setDiscoveredDealers(items); setDiscoveryStatus(items.length ? `Found ${items.length} mapped providers within 30 km. Listings depend on OpenStreetMap coverage.` : 'No mapped providers found within 30 km. Try a larger radius or check the map.'); } })
+    findNearbyAgriculturalPlaces(Number(latitude), Number(longitude), searchRadiusKm, 'equipment')
+      .then((items) => { if (active) { setDiscoveredDealers(items); setDiscoveryStatus(items.length ? `Found ${items.length} mapped providers within ${searchRadiusKm} km. Listings depend on OpenStreetMap coverage.` : 'No mapped providers found within ${searchRadiusKm} km. Try a larger radius or check the map.'); } })
       .catch(() => { if (active) setDiscoveryStatus('Live nearby provider search is temporarily unavailable.'); });
     return () => { active = false; };
-  }, [latitude, longitude]);
+  }, [latitude, longitude, searchRadiusKm, fieldsLoading, fieldsInitialized, activeField?.id]);
 
-  const userLat = latitude ?? 20.5937;
-  const userLng = longitude ?? 78.9629;
-  const hasUserCoords = latitude != null && longitude != null;
+  const userLat = latitude == null ? null : Number(latitude);
+  const userLng = longitude == null ? null : Number(longitude);
+  const hasUserCoords = Number.isFinite(userLat) && Number.isFinite(userLng);
 
   // Compute live distance from active field coordinates (strictly OpenStreetMap within 30 km)
   const equipmentDealersWithDistances = useMemo(() => {
     const nearbyDiscovered = (discoveredDealers || []).filter(
-      (item) => hasUserCoords && item.distanceKm != null && item.distanceKm <= 30
+      (item) => hasUserCoords && item.distanceKm != null && item.distanceKm <= searchRadiusKm
     );
     const unique = nearbyDiscovered.filter((item, index, all) => all.findIndex((x) =>
       (x.id && x.id === item.id) || (x.title || x.name || '').toLowerCase() === (item.title || item.name || '').toLowerCase()
@@ -225,7 +137,7 @@ const ToolsPage = () => {
     }
 
     return unique.sort((a, b) => (a.distanceKm ?? 99999) - (b.distanceKm ?? 99999));
-  }, [hasUserCoords, userLat, userLng, discoveredDealers, activeField?.id, activeField?.field_name, city, district]);
+  }, [hasUserCoords, userLat, userLng, discoveredDealers, activeField?.id, activeField?.field_name, city, district, searchRadiusKm]);
 
   // Filter Dealers
   const filteredDealers = useMemo(() => {
@@ -261,7 +173,7 @@ const ToolsPage = () => {
 
   const mapCenter = selectedDealer?.position
     ? selectedDealer.position
-    : [userLat, userLng];
+    : (hasUserCoords ? [userLat, userLng] : null);
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 space-y-6">
@@ -335,6 +247,11 @@ const ToolsPage = () => {
                 )}
               </div>
 
+              <label className="text-xs text-slate-600">Radius
+                <select value={searchRadiusKm} onChange={(event) => setSearchRadiusKm(Number(event.target.value))} className="ml-2 rounded border border-slate-300 px-2 py-2">
+                  {[5, 10, 25, 30, 50].map((radius) => <option key={radius} value={radius}>{radius} km</option>)}
+                </select>
+              </label>
               {/* View Layout Toggle */}
               <div className="flex items-center gap-1 p-1 bg-[#F8FAF6] border border-slate-200 rounded-lg shrink-0 self-end md:self-auto">
                 <button
@@ -402,7 +319,7 @@ const ToolsPage = () => {
                     <span>{filteredDealers.length} Locations Marked</span>
                   </div>
 
-                  <LeafletMap
+                  {hasUserCoords ? <LeafletMap
                     center={mapCenter}
                     zoom={selectedDealer ? 14 : 11}
                     markers={mapMarkers}
@@ -413,7 +330,7 @@ const ToolsPage = () => {
                       }
                     }}
                     height={viewMode === 'map' ? '540px' : '480px'}
-                  />
+                  /> : <div className="h-[480px] flex items-center justify-center rounded-lg bg-slate-50 text-sm text-slate-500">{fieldsLoading || !fieldsInitialized ? 'Loading registered field...' : 'Select a registered field to center the map and search nearby providers.'}</div>}
 
                   <div className="mt-3 flex flex-wrap items-center justify-between text-xs text-[#64748B] gap-2 pt-2 border-t border-slate-100">
                     <div className="flex items-center gap-3">

@@ -81,8 +81,8 @@ const CropsPage = () => {
     ? 'All India / Regional Overview'
     : district || city || state || formattedName;
 
-  const userLat = latitude ?? 20.5937;
-  const userLng = longitude ?? 78.9629;
+  const userLat = latitude == null ? null : Number(latitude);
+  const userLng = longitude == null ? null : Number(longitude);
   const hasUserCoords = latitude != null && longitude != null;
 
   // Count crops per category for clear farmer navigation
@@ -163,7 +163,7 @@ const CropsPage = () => {
     setOnlyRegionalMatch(false);
   };
 
-  const mapCenter = [userLat, userLng];
+  const mapCenter = hasUserCoords ? [userLat, userLng] : null;
 
   const mapMarkers = useMemo(() => {
     const list = [];
@@ -261,13 +261,13 @@ const CropsPage = () => {
             </button>
           </div>
 
-          <LeafletMap
+          {hasUserCoords ? <LeafletMap
             center={mapCenter}
             zoom={8}
             markers={mapMarkers}
             selectedId="current-user-pos"
             height="260px"
-          />
+          /> : <div className="h-[260px] flex items-center justify-center rounded-lg bg-slate-50 text-sm text-slate-500">Select a registered field to view its agro-zone context.</div>}
         </div>
       )}
 
