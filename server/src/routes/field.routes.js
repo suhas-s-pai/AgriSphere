@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { authenticateToken } from '../middleware/auth.js';
 import { requireFaceVerifiedSession } from '../middleware/faceSession.js';
+import marketplaceStore from '../db/marketplaceStore.js';
+import { supabase, isConfigured, hasServiceRoleKey } from '../config/supabase.js';
 import {
   activateFieldForFarmer,
   createFieldForFarmer,
@@ -10,6 +12,25 @@ import {
   listFieldsForFarmer,
   updateFieldForFarmer,
 } from '../services/fieldRepository.js';
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+async function ensureFarmerRoleForFieldOwner(user) {
+  if (!user || (user.role && user.role !== 'buyer')) return user;
+  const now = new Date().toISOString();
+  user.role = 'farmer';
+  user.updated_at = now;
+  marketplaceStore.persist();
+
+  if (isConfigured && hasServiceRoleKey && supabase && UUID_REGEX.test(String(user.id || ''))) {
+    await supabase
+      .from('profiles')
+      .update({ role: 'farmer', updated_at: now })
+      .eq('id', user.id)
+      .catch(() => {});
+  }
+  return user;
+}
 
 const router = Router();
 
@@ -72,6 +93,7 @@ router.post('/', async (req, res) => {
     }
 
     const field = await createFieldForFarmer(req.user.id, parsed.data);
+    await ensureFarmerRoleForFieldOwner(req.user);
     const fields = await listFieldsForFarmer(req.user.id);
     const activeField = fields.find((f) => f.is_active) || field;
 
@@ -82,6 +104,7 @@ router.post('/', async (req, res) => {
         field,
         fields,
         activeField,
+        userRole: req.user.role,
       },
     });
   } catch (error) {

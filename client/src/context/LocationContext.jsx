@@ -33,7 +33,7 @@ const LocationContext = createContext(null);
 const SELECTED_FIELD_SESSION_KEY = 'agrisphere_selected_field_id';
 
 export const LocationProvider = ({ children }) => {
-  const { isAuthenticated, faceVerifiedForSession, setFieldCount } = useAuth();
+  const { isAuthenticated, faceVerifiedForSession, setFieldCount, refreshAuthState } = useAuth();
 
   const [fields, setFields] = useState([]);
   const [activeField, setActiveField] = useState(null);
@@ -284,8 +284,11 @@ export const LocationProvider = ({ children }) => {
       }
       setActiveField(data.activeField);
     }
+    if (refreshAuthState) {
+      await refreshAuthState();
+    }
     return data;
-  }, [setFieldCount]);
+  }, [setFieldCount, refreshAuthState]);
 
   const updateField = useCallback(async (fieldId, payload) => {
     const res = await fieldApi.updateField(fieldId, payload);

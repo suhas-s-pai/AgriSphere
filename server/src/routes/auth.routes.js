@@ -11,7 +11,26 @@ import {
 import { checkFaceSessionStatus } from '../middleware/faceSession.js';
 import { getEnrollmentByFarmerId } from '../services/faceAuthRepository.js';
 import { listFieldsForFarmer } from '../services/fieldRepository.js';
+import { supabase, isConfigured, hasServiceRoleKey } from '../config/supabase.js';
 import { getEmailConfig, sendPasswordResetEmail } from '../services/emailService.js';
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+async function syncFarmerRoleIfHasFields(user, fields) {
+  if (user && Array.isArray(fields) && fields.length > 0 && (!user.role || user.role === 'buyer')) {
+    const now = new Date().toISOString();
+    user.role = 'farmer';
+    user.updated_at = now;
+    marketplaceStore.persist();
+    if (isConfigured && hasServiceRoleKey && supabase && UUID_REGEX.test(String(user.id || ''))) {
+      await supabase
+        .from('profiles')
+        .update({ role: 'farmer', updated_at: now })
+        .eq('id', user.id)
+        .catch(() => {});
+    }
+  }
+}
 
 const router = Router();
 
@@ -59,6 +78,7 @@ const onboardingSchema = z.object({
 router.post('/google/session', authenticateSupabaseGoogleToken, async (req, res) => {
   const enrollment = await getEnrollmentByFarmerId(req.user.id);
   const fields = await listFieldsForFarmer(req.user.id);
+  await syncFarmerRoleIfHasFields(req.user, fields);
   const faceEnrolled = Boolean(enrollment);
   const profileCompleted = Boolean(req.user.profile_completed || (req.user.onboarding_completed && faceEnrolled));
   const faceVerifiedForSession = checkFaceSessionStatus(req);
@@ -135,6 +155,7 @@ router.post('/logout', (_req, res) => {
 router.get('/me', authenticateToken, async (req, res) => {
   const enrollment = await getEnrollmentByFarmerId(req.user.id);
   const fields = await listFieldsForFarmer(req.user.id);
+  await syncFarmerRoleIfHasFields(req.user, fields);
   const faceEnrolled = Boolean(enrollment);
   const profileCompleted = Boolean(req.user.profile_completed || (req.user.onboarding_completed && faceEnrolled));
   const faceVerifiedForSession = checkFaceSessionStatus(req);

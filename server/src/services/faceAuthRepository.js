@@ -302,7 +302,10 @@ export async function markProfileCompletedAndEnrolled(farmerId, { fullName }) {
     user.profile_completed = true;
     user.face_enrolled = true;
     user.onboarding_completed = true;
-    if (!user.role) user.role = 'farmer';
+    // Promote default unset/buyer role to farmer upon farmer onboarding
+    if (!user.role || user.role === 'buyer') {
+      user.role = 'farmer';
+    }
     user.updated_at = now;
     marketplaceStore.persist();
   }
@@ -313,6 +316,7 @@ export async function markProfileCompletedAndEnrolled(farmerId, { fullName }) {
         .from('profiles')
         .update({
           full_name: user?.full_name || fullName?.trim(),
+          role: user?.role || 'farmer',
           profile_completed: true,
           face_enrolled: true,
           onboarding_completed: true,

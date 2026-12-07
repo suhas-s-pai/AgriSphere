@@ -448,13 +448,25 @@ const LeafletMap = ({
         iconAnchor: [16, 32],
       });
 
-      pickedMarkerRef.current = L.marker(pickedLocation, { icon: pinIcon }).addTo(map);
+      pickedMarkerRef.current = L.marker(pickedLocation, {
+        icon: pinIcon,
+        draggable: true,
+      }).addTo(map);
+
+      pickedMarkerRef.current.on('dragend', (e) => {
+        const { lat, lng } = e.target.getLatLng();
+        if (onLocationSelectRef.current) {
+          onLocationSelectRef.current([lat, lng]);
+        }
+      });
+
       pickedMarkerRef.current
         .bindPopup(
-          '<b>Selected Location</b><br>Lat: ' +
+          '<b>Selected Field Location</b><br>Lat: ' +
             pickedLocation[0].toFixed(4) +
             ', Lng: ' +
-            pickedLocation[1].toFixed(4)
+            pickedLocation[1].toFixed(4) +
+            '<br><span style="font-size:10px;color:#64748B;">Drag pin or click map to adjust</span>'
         )
         .openPopup();
     }

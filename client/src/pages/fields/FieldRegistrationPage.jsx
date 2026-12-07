@@ -51,11 +51,48 @@ const FieldRegistrationPage = () => {
   const [searchResults, setSearchResults] = useState([]);
   const [searching, setSearching] = useState(false);
   const [gpsLoading, setGpsLoading] = useState(false);
+  const [gpsError, setGpsError] = useState('');
+  const [addressLoading, setAddressLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [fieldToDelete, setFieldToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
+
+  const detectMandatoryLocation = async () => {
+    setGpsLoading(true);
+    setGpsError('');
+    setError('');
+    try {
+      const hint = await requestGpsHint();
+      const lat = Number(hint.latitude);
+      const lng = Number(hint.longitude);
+      setPickedCoords([lat, lng]);
+
+      let resolved = hint;
+      if (!hint.fullAddress) {
+        setAddressLoading(true);
+        try {
+          resolved = await reverseGeocode(lat, lng);
+        } finally {
+          setAddressLoading(false);
+        }
+      }
+
+      setAddress(resolved.fullAddress || resolved.formattedName || `${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+      setCity(resolved.city || '');
+      setDistrict(resolved.district || '');
+      setStateName(resolved.state || '');
+      setPincode(resolved.pincode || '');
+    } catch (err) {
+      setGpsError(
+        err?.message ||
+          'Location permission is required to automatically detect your field coordinates. Allow location access and click Retry Location, or select your field directly on the map.'
+      );
+    } finally {
+      setGpsLoading(false);
+    }
+  };
 
   useEffect(() => {
     const prefill = routeLocation.state?.prefillPlace;
@@ -67,13 +104,20 @@ const FieldRegistrationPage = () => {
       setStateName(prefill.state || '');
       setPincode(prefill.pincode || '');
       setSearchQuery(prefill.formattedName || prefill.displayName || '');
+      return;
     }
 
     const editField = routeLocation.state?.editField;
     if (editField) {
       handleEditField(editField);
+      return;
     }
-  }, [routeLocation.state]);
+
+    // Automatically request browser geolocation on page open for mandatory location detection
+    if (isAuthenticated && !needsCombinedOnboarding && !needsFaceVerification && !pickedCoords) {
+      detectMandatoryLocation();
+    }
+  }, [routeLocation.state, isAuthenticated, needsCombinedOnboarding, needsFaceVerification]);
 
   useEffect(() => {
     if (isInitializing) return;
@@ -124,6 +168,8 @@ const FieldRegistrationPage = () => {
   const handleMapClick = async ([lat, lng]) => {
     setPickedCoords([lat, lng]);
     setError('');
+    setGpsError('');
+    setAddressLoading(true);
     try {
       const geo = await reverseGeocode(lat, lng);
       setAddress(geo.fullAddress || geo.formattedName || `${lat.toFixed(5)}, ${lng.toFixed(5)}`);
@@ -133,25 +179,13 @@ const FieldRegistrationPage = () => {
       setPincode(geo.pincode || '');
     } catch {
       setAddress(`${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+    } finally {
+      setAddressLoading(false);
     }
   };
 
-  const handleUseGpsHint = async () => {
-    setGpsLoading(true);
-    setError('');
-    try {
-      const hint = await requestGpsHint();
-      setPickedCoords([hint.latitude, hint.longitude]);
-      setAddress(hint.fullAddress || hint.formattedName || `${hint.latitude.toFixed(5)}, ${hint.longitude.toFixed(5)}`);
-      setCity(hint.city || '');
-      setDistrict(hint.district || '');
-      setStateName(hint.state || '');
-      setPincode(hint.pincode || '');
-    } catch (err) {
-      setError(err.message || 'Unable to detect device GPS. Search or click on the map instead.');
-    } finally {
-      setGpsLoading(false);
-    }
+  const handleUseGpsHint = () => {
+    detectMandatoryLocation();
   };
 
   const resetForm = () => {
@@ -370,16 +404,54 @@ const FieldRegistrationPage = () => {
               )}
             </form>
 
-            {/* Optional GPS Convenience Button */}
-            <button
-              type="button"
-              onClick={handleUseGpsHint}
-              disabled={gpsLoading}
-              className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg border border-emerald-200 bg-[#DCFCE7]/60 text-[#14532D] text-xs font-semibold hover:bg-[#DCFCE7] cursor-pointer"
-            >
-              {gpsLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Navigation className="w-3.5 h-3.5" />}
-              <span>Use Current Device Location as Starting Pin (Optional)</span>
-            </button>
+            {/* Mandatory Current Location Status & Retry Control */}
+            <div className="p-3.5 rounded-xl border border-emerald-200 bg-[#DCFCE7]/50 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[#14532D] flex items-center gap-1.5">
+                  <Navigation className="w-3.5 h-3.5 text-[#15803D]" />
+                  <span>Current Device Location (Required)</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={handleUseGpsHint}
+                  disabled={gpsLoading}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#15803D] hover:bg-[#14532D] text-white text-[11px] font-bold transition-colors disabled:opacity-60 cursor-pointer"
+                >
+                  {gpsLoading ? (
+                    <>
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                      <span>Detecting...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Navigation className="w-3 h-3" />
+                      <span>{gpsError ? 'Retry Location' : 'Detect Current Location'}</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              {gpsLoading && (
+                <p className="text-[11px] text-[#15803D] font-medium">
+                  Fetching your device coordinates and address...
+                </p>
+              )}
+
+              {gpsError && (
+                <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900 leading-relaxed">
+                  {gpsError}
+                </div>
+              )}
+
+              {!gpsLoading && pickedCoords && (
+                <p className="text-[11px] text-[#15803D] font-semibold flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    Location captured ({pickedCoords[0].toFixed(4)}°N, {pickedCoords[1].toFixed(4)}°E). Drag the map pin or click to adjust.
+                  </span>
+                </p>
+              )}
+            </div>
 
             <form onSubmit={handleSaveField} className="space-y-3.5">
               <div>
@@ -447,23 +519,31 @@ const FieldRegistrationPage = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-[#1F2937] mb-1">
-                  Address / Locality <span className="text-rose-500">*</span>
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-bold text-[#1F2937]">
+                    Address / Locality <span className="text-rose-500">*</span>
+                  </label>
+                  {addressLoading && (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#15803D]">
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                      Fetching address...
+                    </span>
+                  )}
+                </div>
                 <textarea
                   rows="2"
                   required
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  placeholder="Auto-filled from map click or enter village/taluk/district"
+                  placeholder="Automatically filled from your current location or map pin (editable)"
                   className="w-full rounded-lg border border-slate-200 bg-[#F8FAF6] px-3 py-2 text-xs text-[#1F2937] focus:bg-white focus:border-[#15803D] outline-none"
                 />
               </div>
 
               <button
                 type="submit"
-                disabled={saving}
-                className="w-full py-2.5 px-4 rounded-xl bg-[#15803D] hover:bg-[#14532D] text-white text-xs sm:text-sm font-bold transition-colors disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
+                disabled={saving || !pickedCoords || address.trim().length < 3}
+                className="w-full py-2.5 px-4 rounded-xl bg-[#15803D] hover:bg-[#14532D] text-white text-xs sm:text-sm font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
               >
                 {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
                 <span>{editingFieldId ? 'Update Field' : 'Confirm & Save Field'}</span>
