@@ -18,13 +18,9 @@ import {
   HelpCircle,
   PanelLeftClose,
   PanelLeftOpen,
-<<<<<<< HEAD
   MapPin,
-=======
   LogIn,
->>>>>>> origin/main
 } from 'lucide-react';
-import { useLocationContext } from '../../context/LocationContext.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 
 const navSections = [
@@ -62,7 +58,6 @@ const bottomNavItems = [
   { name: 'Notifications', path: '/notifications', icon: Bell },
   { name: 'Help & Support', path: '/help-support', icon: HelpCircle },
 ];
-<<<<<<< HEAD
 
 const Sidebar = ({
   isMobileOpen,
@@ -70,11 +65,7 @@ const Sidebar = ({
   isCollapsed = false,
   onToggleCollapse,
 }) => {
-=======
-const Sidebar = ({ isMobileOpen, onCloseMobile, isCollapsed, onToggleCollapse }) => {
->>>>>>> origin/main
   const location = useLocation();
-  const { city, district } = useLocationContext();
   const { user, isAuthenticated } = useAuth();
 
   const handleToggle = () => {
@@ -87,8 +78,10 @@ const Sidebar = ({ isMobileOpen, onCloseMobile, isCollapsed, onToggleCollapse })
 
   const isItemActive = (path) => {
     if (path === '/') {
-      return location.pathname === '/' ||
-        location.pathname === '/dashboard';
+      return (
+        location.pathname === '/' ||
+        location.pathname === '/dashboard'
+      );
     }
 
     return location.pathname.startsWith(path);
@@ -147,6 +140,7 @@ const Sidebar = ({ isMobileOpen, onCloseMobile, isCollapsed, onToggleCollapse })
 
           {/* Collapse Button */}
           <button
+            type="button"
             onClick={handleToggle}
             className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200/90 text-[#14532D] hover:text-[#15803D] border border-slate-200/80 flex items-center justify-center shrink-0 transition-all cursor-pointer"
             title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
@@ -243,35 +237,15 @@ const Sidebar = ({ isMobileOpen, onCloseMobile, isCollapsed, onToggleCollapse })
             );
           })}
 
-<<<<<<< HEAD
-          {/* Farmer Profile Card */}
-          <div
-            className={`pt-2 mt-2 border-t border-slate-200 flex items-center ${
-              isCollapsed ? 'justify-center' : 'gap-3 px-2'
-            }`}
-          >
-            <div className="w-8 h-8 rounded-full bg-[#15803D] text-white font-semibold text-xs flex items-center justify-center shrink-0 shadow-xs">
-              RP
-            </div>
-
-            {!isCollapsed && (
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold text-[#1F2937] truncate">
-                  Ramesh Patil
-                </p>
-                <p className="text-[11px] text-[#64748B] truncate">
-                  {city || district
-                    ? `${city || district} Farmer`
-                    : 'Progressive Farmer'}
-                </p>
-=======
-          {/* Farmer Profile / Sign In Link Card */}
+          {/* Farmer Profile / Sign In */}
           {isAuthenticated && user ? (
             <NavLink
               to="/my-farm"
               onClick={onCloseMobile}
               className={`pt-2 mt-2 border-t border-slate-200 flex items-center hover:bg-slate-50 rounded-lg transition-colors ${
-                isCollapsed ? 'justify-center p-1' : 'gap-3 px-2 py-1.5'
+                isCollapsed
+                  ? 'justify-center p-1'
+                  : 'gap-3 px-2 py-1.5'
               }`}
               title={user.full_name || 'Farmer Profile'}
             >
@@ -294,11 +268,17 @@ const Sidebar = ({ isMobileOpen, onCloseMobile, isCollapsed, onToggleCollapse })
                     : 'FP'}
                 </div>
               )}
+
               {!isCollapsed && (
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-[#1F2937] truncate">{user.full_name}</p>
+                  <p className="text-xs font-semibold text-[#1F2937] truncate">
+                    {user.full_name || 'Farmer'}
+                  </p>
                   <p className="text-[10px] text-[#64748B] truncate">
-                    {user.email || (user.district ? `${user.district} Farmer` : 'Google Account')}
+                    {user.email ||
+                      (user.district
+                        ? `${user.district} Farmer`
+                        : 'Google Account')}
                   </p>
                 </div>
               )}
@@ -308,18 +288,24 @@ const Sidebar = ({ isMobileOpen, onCloseMobile, isCollapsed, onToggleCollapse })
               to="/login"
               onClick={onCloseMobile}
               className={`pt-2 mt-2 border-t border-slate-200 flex items-center text-[#15803D] hover:bg-emerald-50/70 rounded-lg transition-colors ${
-                isCollapsed ? 'justify-center p-1' : 'gap-2.5 px-2 py-1.5'
+                isCollapsed
+                  ? 'justify-center p-1'
+                  : 'gap-2.5 px-2 py-1.5'
               }`}
               title="Continue with Google"
             >
               <div className="w-8 h-8 rounded-full bg-emerald-100 text-[#15803D] font-bold text-xs flex items-center justify-center shrink-0">
                 <LogIn className="w-4 h-4" />
->>>>>>> origin/main
               </div>
+
               {!isCollapsed && (
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-bold text-[#14532D] truncate">Sign In</p>
-                  <p className="text-[10px] text-[#64748B] truncate">Continue with Google</p>
+                  <p className="text-xs font-bold text-[#14532D] truncate">
+                    Sign In
+                  </p>
+                  <p className="text-[10px] text-[#64748B] truncate">
+                    Continue with Google
+                  </p>
                 </div>
               )}
             </NavLink>
