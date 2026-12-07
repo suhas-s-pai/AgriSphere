@@ -163,6 +163,7 @@ const FarmPage = () => {
   const [isFetchingGps, setIsFetchingGps] = useState(false);
   const [gpsError, setGpsError] = useState('');
   const [isGeocodingNewPin, setIsGeocodingNewPin] = useState(false);
+  const [newLocationMode, setNewLocationMode] = useState('map'); // 'gps' | 'map'
   const [isCreatingField, setIsCreatingField] = useState(false);
 
   // Load farm & saved polygon boundaries
@@ -440,6 +441,7 @@ const FarmPage = () => {
 
   // Add New Field: GPS, search, and reverse geocode
   const handleDetectNewFieldGps = async () => {
+    setNewLocationMode('gps');
     setGpsError('');
     setIsFetchingGps(true);
     try {
@@ -447,13 +449,14 @@ const FarmPage = () => {
       setNewCoords([geo.latitude, geo.longitude]);
       setMapCenter([geo.latitude, geo.longitude]);
       setMapZoom(16);
-      setNewAddress(geo.fullAddress || geo.formattedName || `${geo.latitude.toFixed(5)}, ${geo.longitude.toFixed(5)}`);
+      setNewAddress(geo.fullAddress || geo.formattedName || 'Current GPS Location');
       setNewCity(geo.city || '');
       setNewDistrict(geo.district || '');
       setNewState(geo.state || '');
       setNewPincode(geo.pincode || '');
     } catch (err) {
-      setGpsError(err?.message || 'Location permission denied or unavailable. Click on the map or search below.');
+      setGpsError(err?.message || 'Location permission denied or unavailable. Please choose manually on the map.');
+      setNewLocationMode('map');
     } finally {
       setIsFetchingGps(false);
     }
@@ -474,17 +477,18 @@ const FarmPage = () => {
   };
 
   const handlePickNewMapPoint = async ([lat, lng]) => {
+    setNewLocationMode('map');
     setNewCoords([lat, lng]);
     setIsGeocodingNewPin(true);
     try {
       const geo = await reverseGeocode(lat, lng);
-      setNewAddress(geo.fullAddress || geo.formattedName || `${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+      setNewAddress(geo.fullAddress || geo.formattedName || 'Selected Map Location');
       setNewCity(geo.city || '');
       setNewDistrict(geo.district || '');
       setNewState(geo.state || '');
       setNewPincode(geo.pincode || '');
     } catch {
-      setNewAddress(`${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+      setNewAddress('Selected Map Location');
     } finally {
       setIsGeocodingNewPin(false);
     }
@@ -493,13 +497,18 @@ const FarmPage = () => {
   const handleCreateNewField = async (e) => {
     e.preventDefault();
     if (!newCoords) {
-      setServerError('Please detect GPS location, search a place, or click on the map to set field coordinates.');
+      setServerError('Please use "Use Current Location" or "Choose Manually on Map" to set your field location.');
       return;
     }
-    if (newFieldName.trim().length < 2 || newAddress.trim().length < 3) {
-      setServerError('Please enter a valid field name and address.');
+    if (newFieldName.trim().length < 2) {
+      setServerError('Please enter a valid field name (at least 2 characters).');
       return;
     }
+
+    const resolvedAddress =
+      newAddress.trim() ||
+      [newCity, newDistrict, newState].filter(Boolean).join(', ') ||
+      'Selected Farm Location';
 
     setIsCreatingField(true);
     setServerError('');
@@ -507,7 +516,7 @@ const FarmPage = () => {
     try {
       const created = await addField({
         fieldName: newFieldName.trim(),
-        address: newAddress.trim(),
+        address: resolvedAddress,
         latitude: Number(newCoords[0]),
         longitude: Number(newCoords[1]),
         city: newCity.trim() || null,
@@ -1026,65 +1035,80 @@ const FarmPage = () => {
               </div>
             </div>
 
-            <div className="p-3 rounded-lg bg-[#F8FAF6] border border-slate-200 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#14532D]">Field Coordinates *</span>
+            {/* Two Clear Location Selection Methods */}
+            <div className="space-y-2.5">
+              <label className="block text-xs font-bold text-[#1F2937]">Location Selection *</label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   onClick={handleDetectNewFieldGps}
                   disabled={isFetchingGps}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#15803D] hover:underline cursor-pointer"
+                  className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border text-xs font-bold transition-colors cursor-pointer ${
+                    newLocationMode === 'gps' && newCoords
+                      ? 'bg-[#15803D] text-white border-[#15803D]'
+                      : 'bg-[#F8FAF6] text-[#14532D] border-emerald-200 hover:bg-[#DCFCE7]'
+                  }`}
                 >
                   {isFetchingGps ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Navigation className="w-3.5 h-3.5" />}
                   <span>Use Current Location</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setNewLocationMode('map')}
+                  className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border text-xs font-bold transition-colors cursor-pointer ${
+                    newLocationMode === 'map'
+                      ? 'bg-[#15803D] text-white border-[#15803D]'
+                      : 'bg-white text-[#1F2937] border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  <MapPin className="w-3.5 h-3.5" />
+                  <span>Choose Manually on Map</span>
+                </button>
               </div>
-              {gpsError && <p className="text-[11px] text-amber-700">{gpsError}</p>}
-              <p className="text-[11px] text-[#64748B]">
-                {newCoords
-                  ? `Selected: ${newCoords[0].toFixed(6)}, ${newCoords[1].toFixed(6)}`
-                  : 'Click "Use Current Location", search below, or click on the map.'}
-              </p>
+              {gpsError && (
+                <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5">
+                  {gpsError}
+                </p>
+              )}
             </div>
 
-            <div>
-              <label className="block text-xs font-bold text-[#1F2937] mb-1">
-                Address / Locality * {isGeocodingNewPin && <span className="text-[#15803D] font-normal">(Fetching...)</span>}
-              </label>
-              <textarea
-                rows={2}
-                required
-                value={newAddress}
-                onChange={(e) => setNewAddress(e.target.value)}
-                placeholder="Auto-filled from map pin or GPS"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-[#15803D]"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <input
-                type="text"
-                value={newCity}
-                onChange={(e) => setNewCity(e.target.value)}
-                placeholder="City / Village"
-                className="rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-[#15803D]"
-              />
-              <input
-                type="text"
-                value={newDistrict}
-                onChange={(e) => setNewDistrict(e.target.value)}
-                placeholder="District"
-                className="rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-[#15803D]"
-              />
+            {/* Automatic Location Summary (Human-readable only, no raw coordinates) */}
+            <div className="p-3.5 rounded-lg bg-[#F8FAF6] border border-slate-200 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-[#14532D]">Selected Location Summary</span>
+                {isGeocodingNewPin && (
+                  <span className="inline-flex items-center gap-1 text-[11px] text-[#15803D]">
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                    <span>Resolving locality...</span>
+                  </span>
+                )}
+              </div>
+              {newCoords ? (
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold text-[#15803D] flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      {[newCity, newDistrict, newState].filter(Boolean).join(', ') || 'Location confirmed'}
+                    </span>
+                  </p>
+                  {newAddress && (
+                    <p className="text-[11px] text-[#64748B] leading-relaxed">{newAddress}</p>
+                  )}
+                </div>
+              ) : (
+                <p className="text-[11px] text-[#64748B]">
+                  Choose &ldquo;Use Current Location&rdquo; or search and pin your field on the map.
+                </p>
+              )}
             </div>
 
             <button
               type="submit"
-              disabled={isCreatingField || !newCoords || newAddress.trim().length < 3}
+              disabled={isCreatingField || !newCoords || newFieldName.trim().length < 2}
               className="w-full py-2.5 rounded-lg bg-[#15803D] hover:bg-[#14532D] text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
             >
               {isCreatingField ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-              <span>Save New Field</span>
+              <span>Confirm & Save Field</span>
             </button>
           </form>
 
@@ -1133,6 +1157,7 @@ const FarmPage = () => {
             <LeafletMap
               center={newCoords || mapCenter}
               zoom={newCoords ? 16 : mapZoom}
+              allowLocationPick
               markers={mapMarkers}
               pickedLocation={newCoords}
               onLocationSelect={handlePickNewMapPoint}

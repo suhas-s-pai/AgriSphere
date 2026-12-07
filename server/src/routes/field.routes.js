@@ -110,10 +110,11 @@ router.post('/', async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('[CREATE FIELD ERROR]', error);
-    return res.status(500).json({
+    console.error('[CREATE FIELD ERROR]', error?.code || '', error?.message || error);
+    return res.status(error?.statusCode || 500).json({
       status: 'error',
-      message: 'Failed to register agricultural field.',
+      code: error?.code || 'CREATE_FIELD_ERROR',
+      message: error?.message || 'Failed to register agricultural field.',
     });
   }
 });
