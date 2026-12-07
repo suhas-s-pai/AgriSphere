@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { supabase, isConfigured, hasServiceRoleKey } from '../config/supabase.js';
+import { supabase, isConfigured, hasServiceRoleKey, getSupabaseClientForRequest } from '../config/supabase.js';
 import marketplaceStore from '../db/marketplaceStore.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -292,7 +292,7 @@ export async function logAuditEvent({
   marketplaceStore.persist();
 }
 
-export async function markProfileCompletedAndEnrolled(farmerId, { fullName }) {
+export async function markProfileCompletedAndEnrolled(farmerId, { fullName }, accessToken = null) {
   const now = new Date().toISOString();
   const user = marketplaceStore.findUserById(farmerId);
   if (user) {
@@ -310,9 +310,12 @@ export async function markProfileCompletedAndEnrolled(farmerId, { fullName }) {
     marketplaceStore.persist();
   }
 
-  if (canUseSupabaseForUser(farmerId)) {
+  const dbClient = UUID_REGEX.test(String(farmerId || ''))
+    ? getSupabaseClientForRequest(accessToken)
+    : null;
+  if (dbClient) {
     await trySupabase(async () => {
-      await supabase
+      const { error } = await dbClient
         .from('profiles')
         .update({
           full_name: user?.full_name || fullName?.trim(),
@@ -323,6 +326,7 @@ export async function markProfileCompletedAndEnrolled(farmerId, { fullName }) {
           updated_at: now,
         })
         .eq('id', farmerId);
+      if (error) throw error;
     });
   }
 

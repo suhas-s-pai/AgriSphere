@@ -76,12 +76,7 @@ const AuthCallbackPage = () => {
           return;
         }
 
-        if (Number(result.fieldCount || 0) === 0) {
-          navigate('/field-registration', { replace: true });
-          return;
-        }
-
-        let target = '/dashboard';
+        let target = '/my-farm';
         try {
           const savedRedirect = sessionStorage.getItem(POST_AUTH_REDIRECT_KEY);
           if (savedRedirect && savedRedirect.startsWith('/')) {

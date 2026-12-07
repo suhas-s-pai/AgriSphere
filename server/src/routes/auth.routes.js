@@ -82,9 +82,15 @@ router.post('/google/session', authenticateSupabaseGoogleToken, async (req, res)
     const fields = await listFieldsForFarmer(req.user.id, req.supabaseAccessToken);
     await syncFarmerRoleIfHasFields(req.user, fields, req.supabaseAccessToken);
     const faceEnrolled = Boolean(enrollment);
-    const profileCompleted = Boolean(req.user.profile_completed || (req.user.onboarding_completed && faceEnrolled));
+    const profileCompleted = Boolean(
+      req.user.profile_completed ||
+        (req.user.onboarding_completed && faceEnrolled) ||
+        (faceEnrolled && req.user.full_name)
+    );
     const faceVerifiedForSession = checkFaceSessionStatus(req);
-    const needsCombinedOnboarding = Boolean(req.authNeedsOnboarding || !faceEnrolled || !profileCompleted);
+    const needsCombinedOnboarding = Boolean(
+      !faceEnrolled && (req.authNeedsOnboarding || !profileCompleted)
+    );
 
     return res.status(200).json({
       status: 'success',
@@ -168,9 +174,15 @@ router.get('/me', authenticateToken, async (req, res) => {
     const fields = await listFieldsForFarmer(req.user.id, req.supabaseAccessToken);
     await syncFarmerRoleIfHasFields(req.user, fields, req.supabaseAccessToken);
     const faceEnrolled = Boolean(enrollment);
-    const profileCompleted = Boolean(req.user.profile_completed || (req.user.onboarding_completed && faceEnrolled));
+    const profileCompleted = Boolean(
+      req.user.profile_completed ||
+        (req.user.onboarding_completed && faceEnrolled) ||
+        (faceEnrolled && req.user.full_name)
+    );
     const faceVerifiedForSession = checkFaceSessionStatus(req);
-    const needsCombinedOnboarding = Boolean(req.authNeedsOnboarding || !faceEnrolled || !profileCompleted);
+    const needsCombinedOnboarding = Boolean(
+      !faceEnrolled && (req.authNeedsOnboarding || !profileCompleted)
+    );
 
     return res.status(200).json({
       status: 'success',

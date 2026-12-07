@@ -608,6 +608,10 @@ describe('AgriSphere Face Authentication, Combined Onboarding & Multiple Fields 
     assert.equal(session2.status, 200);
     assert.equal(session2Body.data.user.id, farmerCId);
     assert.equal(session2Body.data.fieldCount, 1);
+    assert.equal(session2Body.data.faceEnrolled, true);
+    assert.equal(session2Body.data.profileCompleted, true);
+    assert.equal(session2Body.data.needsCombinedOnboarding, false);
+    assert.equal(session2Body.data.faceVerifiedForSession, false);
 
     // Verify face for new session and confirm 'Ram' is returned by GET /fields
     const ch2 = (await (await fetch(`${baseUrl}/face/challenge`, {

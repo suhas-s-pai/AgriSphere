@@ -54,10 +54,8 @@ const LoginPage = () => {
         navigate('/onboarding', { replace: true });
       } else if (needsFaceVerification) {
         navigate('/face-verify', { replace: true });
-      } else if (needsFieldRegistration) {
-        navigate('/field-registration', { replace: true });
       } else {
-        navigate(fromPath || '/dashboard', { replace: true });
+        navigate(fromPath && fromPath !== '/' && fromPath !== '/dashboard' ? fromPath : '/my-farm', { replace: true });
       }
     }
   }, [
