@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { authenticateToken } from '../middleware/auth.js';
 import { requireFaceVerifiedSession } from '../middleware/faceSession.js';
 import marketplaceStore from '../db/marketplaceStore.js';
-import { supabase, isConfigured, hasServiceRoleKey } from '../config/supabase.js';
+import { getSupabaseClientForRequest } from '../config/supabase.js';
 import {
   activateFieldForFarmer,
   createFieldForFarmer,
@@ -12,18 +12,20 @@ import {
   listFieldsForFarmer,
   updateFieldForFarmer,
 } from '../services/fieldRepository.js';
+import { getFarmAndPlotsForUser, deletePlotForUser } from '../services/farmRepository.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-async function ensureFarmerRoleForFieldOwner(user) {
+async function ensureFarmerRoleForFieldOwner(user, accessToken = null) {
   if (!user || (user.role && user.role !== 'buyer')) return user;
   const now = new Date().toISOString();
   user.role = 'farmer';
   user.updated_at = now;
   marketplaceStore.persist();
 
-  if (isConfigured && hasServiceRoleKey && supabase && UUID_REGEX.test(String(user.id || ''))) {
-    await supabase
+  const dbClient = getSupabaseClientForRequest(accessToken);
+  if (dbClient && UUID_REGEX.test(String(user.id || ''))) {
+    await dbClient
       .from('profiles')
       .update({ role: 'farmer', updated_at: now })
       .eq('id', user.id)
@@ -60,7 +62,7 @@ const updateFieldSchema = createFieldSchema.partial();
  */
 router.get('/', async (req, res) => {
   try {
-    const fields = await listFieldsForFarmer(req.user.id);
+    const fields = await listFieldsForFarmer(req.user.id, req.supabaseAccessToken);
     const activeField = fields.find((f) => f.is_active) || null;
     return res.status(200).json({
       status: 'success',
@@ -92,9 +94,9 @@ router.post('/', async (req, res) => {
       });
     }
 
-    const field = await createFieldForFarmer(req.user.id, parsed.data);
-    await ensureFarmerRoleForFieldOwner(req.user);
-    const fields = await listFieldsForFarmer(req.user.id);
+    const field = await createFieldForFarmer(req.user.id, parsed.data, req.supabaseAccessToken);
+    await ensureFarmerRoleForFieldOwner(req.user, req.supabaseAccessToken);
+    const fields = await listFieldsForFarmer(req.user.id, req.supabaseAccessToken);
     const activeField = fields.find((f) => f.is_active) || field;
 
     return res.status(201).json({
@@ -121,7 +123,7 @@ router.post('/', async (req, res) => {
  */
 router.get('/:id', async (req, res) => {
   try {
-    const field = await getFieldByIdForFarmer(req.params.id, req.user.id);
+    const field = await getFieldByIdForFarmer(req.params.id, req.user.id, req.supabaseAccessToken);
     if (!field) {
       return res.status(404).json({
         status: 'error',
@@ -153,8 +155,8 @@ router.put('/:id', async (req, res) => {
       });
     }
 
-    const field = await updateFieldForFarmer(req.params.id, req.user.id, parsed.data);
-    const fields = await listFieldsForFarmer(req.user.id);
+    const field = await updateFieldForFarmer(req.params.id, req.user.id, parsed.data, req.supabaseAccessToken);
+    const fields = await listFieldsForFarmer(req.user.id, req.supabaseAccessToken);
     const activeField = fields.find((f) => f.is_active) || fields[0] || null;
 
     return res.status(200).json({
@@ -179,8 +181,18 @@ router.put('/:id', async (req, res) => {
  */
 router.delete('/:id', async (req, res) => {
   try {
-    const delResult = await deleteFieldForFarmer(req.params.id, req.user.id);
-    const fields = await listFieldsForFarmer(req.user.id);
+    const delResult = await deleteFieldForFarmer(req.params.id, req.user.id, req.supabaseAccessToken);
+    // Clean up any boundary polygon linked to this deleted field
+    try {
+      const farmState = await getFarmAndPlotsForUser(req.user.id, req.supabaseAccessToken);
+      const linkedPlot = (farmState?.plots || []).find((p) => p.field_id === req.params.id);
+      if (linkedPlot) {
+        await deletePlotForUser(req.user.id, linkedPlot.id, req.supabaseAccessToken);
+      }
+    } catch {
+      // ignore non-critical plot cleanup error
+    }
+    const fields = await listFieldsForFarmer(req.user.id, req.supabaseAccessToken);
     const activeField = fields.find((f) => f.is_active) || null;
 
     return res.status(200).json({
@@ -206,8 +218,8 @@ router.delete('/:id', async (req, res) => {
  */
 router.post('/:id/activate', async (req, res) => {
   try {
-    const activeField = await activateFieldForFarmer(req.params.id, req.user.id);
-    const fields = await listFieldsForFarmer(req.user.id);
+    const activeField = await activateFieldForFarmer(req.params.id, req.user.id, req.supabaseAccessToken);
+    const fields = await listFieldsForFarmer(req.user.id, req.supabaseAccessToken);
 
     return res.status(200).json({
       status: 'success',

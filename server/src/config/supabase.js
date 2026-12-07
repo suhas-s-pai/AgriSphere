@@ -43,5 +43,25 @@ if (!isPlaceholder(supabaseUrl) && supabaseKey) {
   );
 }
 
+export function getSupabaseClientForRequest(accessToken = null) {
+  if (isConfigured && hasServiceRoleKey && supabase) {
+    return supabase;
+  }
+  if (isConfigured && supabaseUrl && !isPlaceholder(anonKey) && accessToken) {
+    return createClient(supabaseUrl, anonKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      },
+      global: {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      },
+    });
+  }
+  return null;
+}
+
 export { supabase, isConfigured, hasServiceRoleKey, supabaseUrl };
 export default supabase;

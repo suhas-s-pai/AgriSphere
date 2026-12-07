@@ -36,6 +36,7 @@ const farmProfileSchema = z.object({
 });
 
 const createPlotSchema = z.object({
+  fieldId: z.string().trim().max(100).nullable().optional(),
   plotName: z.string({ required_error: 'Plot name is required.' }).trim().min(2, 'Plot name must be at least 2 characters.').max(150),
   cropName: z.string({ required_error: 'Crop name is required.' }).trim().min(2, 'Crop name is required.').max(120),
   soilType: z.string({ required_error: 'Soil type is required.' }).trim().min(2, 'Soil type is required.').max(100),
@@ -58,6 +59,7 @@ const createPlotSchema = z.object({
 });
 
 const updatePlotSchema = z.object({
+  fieldId: z.string().trim().max(100).nullable().optional(),
   plotName: z.string().trim().min(2, 'Plot name must be at least 2 characters.').max(150).optional(),
   cropName: z.string().trim().min(2, 'Crop name must be at least 2 characters.').max(120).optional(),
   soilType: z.string().trim().min(2, 'Soil type is required.').max(100).optional(),
@@ -76,7 +78,7 @@ const updatePlotSchema = z.object({
  */
 router.get('/me', async (req, res) => {
   try {
-    const result = await getFarmAndPlotsForUser(req.user.id);
+    const result = await getFarmAndPlotsForUser(req.user.id, req.supabaseAccessToken);
     return res.status(200).json({
       status: 'success',
       data: result,
@@ -104,7 +106,7 @@ router.put('/me', async (req, res) => {
       });
     }
 
-    const result = await upsertFarmForUser(req.user.id, req.user, parsed.data);
+    const result = await upsertFarmForUser(req.user.id, req.user, parsed.data, req.supabaseAccessToken);
     return res.status(200).json({
       status: 'success',
       message: 'Farm profile saved successfully.',
@@ -133,7 +135,7 @@ router.post('/plots', async (req, res) => {
       });
     }
 
-    const result = await createPlotForUser(req.user.id, req.user, parsed.data);
+    const result = await createPlotForUser(req.user.id, req.user, parsed.data, req.supabaseAccessToken);
     return res.status(201).json({
       status: 'success',
       message: 'Plot boundary saved and area measured successfully.',
@@ -163,7 +165,7 @@ router.put('/plots/:plotId', async (req, res) => {
       });
     }
 
-    const result = await updatePlotForUser(req.user.id, req.params.plotId, parsed.data);
+    const result = await updatePlotForUser(req.user.id, req.params.plotId, parsed.data, req.supabaseAccessToken);
     if (!result) {
       return res.status(404).json({
         status: 'error',
@@ -192,7 +194,7 @@ router.put('/plots/:plotId', async (req, res) => {
  */
 router.delete('/plots/:plotId', async (req, res) => {
   try {
-    const result = await deletePlotForUser(req.user.id, req.params.plotId);
+    const result = await deletePlotForUser(req.user.id, req.params.plotId, req.supabaseAccessToken);
     if (!result) {
       return res.status(404).json({
         status: 'error',

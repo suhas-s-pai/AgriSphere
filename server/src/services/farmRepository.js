@@ -1,12 +1,35 @@
 import crypto from 'crypto';
-import { supabase, isConfigured, hasServiceRoleKey } from '../config/supabase.js';
+import { getSupabaseClientForRequest } from '../config/supabase.js';
 import marketplaceStore from '../db/marketplaceStore.js';
 import { convertAreaFromSqM, measurePolygon } from '../utils/geodesicArea.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const FIELD_TAG_REGEX = /^\[field:([0-9a-f-]+)\]\s*/i;
 
-function canUseSupabaseForUser(userId) {
-  return Boolean(isConfigured && hasServiceRoleKey && supabase && UUID_REGEX.test(String(userId || '')));
+function getDbClient(userId, accessToken = null) {
+  if (!UUID_REGEX.test(String(userId || ''))) return null;
+  return getSupabaseClientForRequest(accessToken);
+}
+
+function encodePlotNotes(notes, fieldId) {
+  const clean = (notes || '').replace(FIELD_TAG_REGEX, '').trim();
+  if (fieldId) {
+    return clean ? `[field:${fieldId}] ${clean}` : `[field:${fieldId}]`;
+  }
+  return clean || null;
+}
+
+function normalizePlotRow(row) {
+  if (!row) return null;
+  const rawNotes = typeof row.notes === 'string' ? row.notes : '';
+  const match = rawNotes.match(FIELD_TAG_REGEX);
+  const extractedFieldId = row.field_id || (match ? match[1] : null);
+  const cleanNotes = rawNotes.replace(FIELD_TAG_REGEX, '').trim() || null;
+  return {
+    ...row,
+    field_id: extractedFieldId,
+    notes: cleanNotes,
+  };
 }
 
 function buildSummary(plots) {
@@ -49,10 +72,11 @@ async function trySupabase(fn) {
   }
 }
 
-export async function getFarmAndPlotsForUser(userId) {
-  if (canUseSupabaseForUser(userId)) {
+export async function getFarmAndPlotsForUser(userId, accessToken = null) {
+  const dbClient = getDbClient(userId, accessToken);
+  if (dbClient) {
     const sbResult = await trySupabase(async () => {
-      const { data: farm, error: farmErr } = await supabase
+      const { data: farm, error: farmErr } = await dbClient
         .from('farms')
         .select('*')
         .eq('user_id', userId)
@@ -63,7 +87,7 @@ export async function getFarmAndPlotsForUser(userId) {
         return { farm: null, plots: [], summary: buildSummary([]) };
       }
 
-      const { data: plots, error: plotsErr } = await supabase
+      const { data: plots, error: plotsErr } = await dbClient
         .from('farm_plots')
         .select('*')
         .eq('user_id', userId)
@@ -71,10 +95,11 @@ export async function getFarmAndPlotsForUser(userId) {
         .order('created_at', { ascending: false });
 
       if (plotsErr) throw plotsErr;
+      const normalizedPlots = (plots || []).map(normalizePlotRow);
       return {
         farm,
-        plots: plots || [],
-        summary: buildSummary(plots || []),
+        plots: normalizedPlots,
+        summary: buildSummary(normalizedPlots),
       };
     });
 
@@ -87,6 +112,7 @@ export async function getFarmAndPlotsForUser(userId) {
     ? marketplaceStore.data.farm_plots
         .filter((p) => p.user_id === userId && p.farm_id === farm.id)
         .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+        .map(normalizePlotRow)
     : [];
 
   return {
@@ -96,7 +122,7 @@ export async function getFarmAndPlotsForUser(userId) {
   };
 }
 
-export async function upsertFarmForUser(userId, user, payload) {
+export async function upsertFarmForUser(userId, user, payload, accessToken = null) {
   const now = new Date().toISOString();
   const cleanFields = {
     farm_name: payload.farmName?.trim() || `${user?.full_name || 'Farmer'}'s Farm Holding`,
@@ -112,9 +138,10 @@ export async function upsertFarmForUser(userId, user, payload) {
     soil_type: payload.soilType !== undefined ? (payload.soilType?.trim() || null) : undefined,
   };
 
-  if (canUseSupabaseForUser(userId)) {
+  const dbClient = getDbClient(userId, accessToken);
+  if (dbClient) {
     const sbFarm = await trySupabase(async () => {
-      const { data: existing } = await supabase
+      const { data: existing } = await dbClient
         .from('farms')
         .select('*')
         .eq('user_id', userId)
@@ -137,7 +164,7 @@ export async function upsertFarmForUser(userId, user, payload) {
       };
 
       if (existing) {
-        const { data, error } = await supabase
+        const { data, error } = await dbClient
           .from('farms')
           .update(upsertPayload)
           .eq('id', existing.id)
@@ -148,7 +175,7 @@ export async function upsertFarmForUser(userId, user, payload) {
         return data;
       }
 
-      const { data, error } = await supabase
+      const { data, error } = await dbClient
         .from('farms')
         .insert({
           id: crypto.randomUUID(),
@@ -163,7 +190,7 @@ export async function upsertFarmForUser(userId, user, payload) {
     });
 
     if (sbFarm) {
-      return getFarmAndPlotsForUser(userId);
+      return getFarmAndPlotsForUser(userId, accessToken);
     }
   }
 
@@ -196,10 +223,10 @@ export async function upsertFarmForUser(userId, user, payload) {
     marketplaceStore.data.farms.push(farm);
   }
   marketplaceStore.persist();
-  return getFarmAndPlotsForUser(userId);
+  return getFarmAndPlotsForUser(userId, accessToken);
 }
 
-export async function createPlotForUser(userId, user, plotInput) {
+export async function createPlotForUser(userId, user, plotInput, accessToken = null) {
   const measurement = measurePolygon(plotInput.boundaryCoordinates);
   if (!measurement.isValid) {
     const err = new Error(measurement.error);
@@ -207,33 +234,50 @@ export async function createPlotForUser(userId, user, plotInput) {
     throw err;
   }
 
-  let { farm } = await getFarmAndPlotsForUser(userId);
+  let { farm, plots: existingPlots } = await getFarmAndPlotsForUser(userId, accessToken);
+  if (plotInput.fieldId && Array.isArray(existingPlots)) {
+    const existingForField = existingPlots.find((p) => p.field_id === plotInput.fieldId);
+    if (existingForField) {
+      return updatePlotForUser(userId, existingForField.id, plotInput, accessToken);
+    }
+  }
+
   if (!farm) {
-    const ensured = await upsertFarmForUser(userId, user, {
-      farmName: `${user?.full_name || 'Farmer'}'s Farm Holding`,
-      village: plotInput.locationInfo?.city || plotInput.locationInfo?.village || user?.district || null,
-      district: plotInput.locationInfo?.district || user?.district || null,
-      state: plotInput.locationInfo?.state || user?.state || null,
-      pincode: plotInput.locationInfo?.pincode || user?.pincode || null,
-      fullAddress: plotInput.locationInfo?.fullAddress || null,
-      centerLatitude: measurement.centroid[0],
-      centerLongitude: measurement.centroid[1],
-    });
+    const ensured = await upsertFarmForUser(
+      userId,
+      user,
+      {
+        farmName: `${user?.full_name || 'Farmer'}'s Farm Holding`,
+        village: plotInput.locationInfo?.city || plotInput.locationInfo?.village || user?.district || null,
+        district: plotInput.locationInfo?.district || user?.district || null,
+        state: plotInput.locationInfo?.state || user?.state || null,
+        pincode: plotInput.locationInfo?.pincode || user?.pincode || null,
+        fullAddress: plotInput.locationInfo?.fullAddress || null,
+        centerLatitude: measurement.centroid[0],
+        centerLongitude: measurement.centroid[1],
+      },
+      accessToken
+    );
     farm = ensured.farm;
   } else if (
     farm.center_latitude == null &&
     farm.center_longitude == null &&
     measurement.centroid
   ) {
-    await upsertFarmForUser(userId, user, {
-      farmName: farm.farm_name,
-      centerLatitude: measurement.centroid[0],
-      centerLongitude: measurement.centroid[1],
-      village: farm.village || plotInput.locationInfo?.city || null,
-      district: farm.district || plotInput.locationInfo?.district || null,
-      state: farm.state || plotInput.locationInfo?.state || null,
-      fullAddress: farm.full_address || plotInput.locationInfo?.fullAddress || null,
-    });
+    await upsertFarmForUser(
+      userId,
+      user,
+      {
+        farmName: farm.farm_name,
+        centerLatitude: measurement.centroid[0],
+        centerLongitude: measurement.centroid[1],
+        village: farm.village || plotInput.locationInfo?.city || null,
+        district: farm.district || plotInput.locationInfo?.district || null,
+        state: farm.state || plotInput.locationInfo?.state || null,
+        fullAddress: farm.full_address || plotInput.locationInfo?.fullAddress || null,
+      },
+      accessToken
+    );
   }
 
   const now = new Date().toISOString();
@@ -254,25 +298,26 @@ export async function createPlotForUser(userId, user, plotInput) {
     soil_type: plotInput.soilType.trim(),
     irrigation_method: plotInput.irrigationMethod.trim(),
     growth_stage: plotInput.growthStage?.trim() || null,
-    notes: plotInput.notes?.trim() || null,
+    notes: encodePlotNotes(plotInput.notes, plotInput.fieldId),
     is_approximate_measurement: true,
     created_at: now,
     updated_at: now,
   };
 
-  if (canUseSupabaseForUser(userId)) {
+  const dbClient = getDbClient(userId, accessToken);
+  if (dbClient) {
     const sbPlot = await trySupabase(async () => {
-      const { data, error } = await supabase
+      const { data, error } = await dbClient
         .from('farm_plots')
         .insert(plotRecord)
         .select()
         .single();
       if (error) throw error;
-      return data;
+      return normalizePlotRow(data);
     });
 
     if (sbPlot) {
-      const state = await getFarmAndPlotsForUser(userId);
+      const state = await getFarmAndPlotsForUser(userId, accessToken);
       return { plot: sbPlot, ...state };
     }
   }
@@ -282,14 +327,15 @@ export async function createPlotForUser(userId, user, plotInput) {
   syncStoreFarmTotal(farm.id);
   marketplaceStore.persist();
 
-  const state = await getFarmAndPlotsForUser(userId);
-  return { plot: plotRecord, ...state };
+  const state = await getFarmAndPlotsForUser(userId, accessToken);
+  return { plot: normalizePlotRow(plotRecord), ...state };
 }
 
-export async function updatePlotForUser(userId, plotId, plotInput) {
-  if (canUseSupabaseForUser(userId)) {
+export async function updatePlotForUser(userId, plotId, plotInput, accessToken = null) {
+  const dbClient = getDbClient(userId, accessToken);
+  if (dbClient) {
     const sbResult = await trySupabase(async () => {
-      const { data: existing, error: fetchErr } = await supabase
+      const { data: existing, error: fetchErr } = await dbClient
         .from('farm_plots')
         .select('*')
         .eq('id', plotId)
@@ -321,7 +367,15 @@ export async function updatePlotForUser(userId, plotId, plotInput) {
           plotInput.growthStage !== undefined
             ? plotInput.growthStage?.trim() || null
             : existing.growth_stage,
-        notes: plotInput.notes !== undefined ? plotInput.notes?.trim() || null : existing.notes,
+        notes:
+          plotInput.notes !== undefined || plotInput.fieldId !== undefined
+            ? encodePlotNotes(
+                plotInput.notes !== undefined ? plotInput.notes : existing.notes,
+                plotInput.fieldId !== undefined
+                  ? plotInput.fieldId
+                  : normalizePlotRow(existing)?.field_id
+              )
+            : existing.notes,
         updated_at: new Date().toISOString(),
       };
 
@@ -336,7 +390,7 @@ export async function updatePlotForUser(userId, plotId, plotInput) {
         updates.perimeter_m = measurement.perimeterM;
       }
 
-      const { data: updated, error: updErr } = await supabase
+      const { data: updated, error: updErr } = await dbClient
         .from('farm_plots')
         .update(updates)
         .eq('id', plotId)
@@ -344,12 +398,12 @@ export async function updatePlotForUser(userId, plotId, plotInput) {
         .select()
         .single();
       if (updErr) throw updErr;
-      return { updated };
+      return { updated: normalizePlotRow(updated) };
     });
 
     if (sbResult?.notFound) return null;
     if (sbResult?.updated) {
-      const state = await getFarmAndPlotsForUser(userId);
+      const state = await getFarmAndPlotsForUser(userId, accessToken);
       return { plot: sbResult.updated, ...state };
     }
   }
@@ -384,20 +438,26 @@ export async function updatePlotForUser(userId, plotId, plotInput) {
     existing.irrigation_method = plotInput.irrigationMethod.trim();
   }
   if (plotInput.growthStage !== undefined) existing.growth_stage = plotInput.growthStage?.trim() || null;
-  if (plotInput.notes !== undefined) existing.notes = plotInput.notes?.trim() || null;
+  if (plotInput.notes !== undefined || plotInput.fieldId !== undefined) {
+    existing.notes = encodePlotNotes(
+      plotInput.notes !== undefined ? plotInput.notes : existing.notes,
+      plotInput.fieldId !== undefined ? plotInput.fieldId : normalizePlotRow(existing)?.field_id
+    );
+  }
   existing.updated_at = new Date().toISOString();
 
   syncStoreFarmTotal(existing.farm_id);
   marketplaceStore.persist();
 
-  const state = await getFarmAndPlotsForUser(userId);
-  return { plot: existing, ...state };
+  const state = await getFarmAndPlotsForUser(userId, accessToken);
+  return { plot: normalizePlotRow(existing), ...state };
 }
 
-export async function deletePlotForUser(userId, plotId) {
-  if (canUseSupabaseForUser(userId)) {
+export async function deletePlotForUser(userId, plotId, accessToken = null) {
+  const dbClient = getDbClient(userId, accessToken);
+  if (dbClient) {
     const sbResult = await trySupabase(async () => {
-      const { data: existing, error: fetchErr } = await supabase
+      const { data: existing, error: fetchErr } = await dbClient
         .from('farm_plots')
         .select('id, farm_id')
         .eq('id', plotId)
@@ -407,7 +467,7 @@ export async function deletePlotForUser(userId, plotId) {
       if (fetchErr) throw fetchErr;
       if (!existing) return { notFound: true };
 
-      const { error: delErr } = await supabase
+      const { error: delErr } = await dbClient
         .from('farm_plots')
         .delete()
         .eq('id', plotId)
@@ -419,7 +479,7 @@ export async function deletePlotForUser(userId, plotId) {
 
     if (sbResult?.notFound) return null;
     if (sbResult?.deleted) {
-      return getFarmAndPlotsForUser(userId);
+      return getFarmAndPlotsForUser(userId, accessToken);
     }
   }
 
@@ -433,5 +493,5 @@ export async function deletePlotForUser(userId, plotId) {
   syncStoreFarmTotal(removed.farm_id);
   marketplaceStore.persist();
 
-  return getFarmAndPlotsForUser(userId);
+  return getFarmAndPlotsForUser(userId, accessToken);
 }

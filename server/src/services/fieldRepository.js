@@ -1,16 +1,12 @@
 import crypto from 'crypto';
-import { supabase, isConfigured, hasServiceRoleKey } from '../config/supabase.js';
+import { getSupabaseClientForRequest } from '../config/supabase.js';
 import marketplaceStore from '../db/marketplaceStore.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-function canUseSupabaseForUser(userId) {
-  return Boolean(
-    isConfigured &&
-      hasServiceRoleKey &&
-      supabase &&
-      UUID_REGEX.test(String(userId || ''))
-  );
+function getDbClient(userId, accessToken = null) {
+  if (!UUID_REGEX.test(String(userId || ''))) return null;
+  return getSupabaseClientForRequest(accessToken);
 }
 
 function ensureStoreFields() {
@@ -39,10 +35,11 @@ function normalizeFieldRow(row) {
   };
 }
 
-export async function listFieldsForFarmer(farmerId) {
-  if (canUseSupabaseForUser(farmerId)) {
+export async function listFieldsForFarmer(farmerId, accessToken = null) {
+  const dbClient = getDbClient(farmerId, accessToken);
+  if (dbClient) {
     const sbRows = await trySupabase(async () => {
-      const { data, error } = await supabase
+      const { data, error } = await dbClient
         .from('farmer_fields')
         .select('*')
         .eq('farmer_id', farmerId)
@@ -61,10 +58,11 @@ export async function listFieldsForFarmer(farmerId) {
     .map(normalizeFieldRow);
 }
 
-export async function getFieldByIdForFarmer(fieldId, farmerId) {
-  if (canUseSupabaseForUser(farmerId)) {
+export async function getFieldByIdForFarmer(fieldId, farmerId, accessToken = null) {
+  const dbClient = getDbClient(farmerId, accessToken);
+  if (dbClient) {
     const sbRow = await trySupabase(async () => {
-      const { data, error } = await supabase
+      const { data, error } = await dbClient
         .from('farmer_fields')
         .select('*')
         .eq('id', fieldId)
@@ -93,20 +91,21 @@ export async function getFieldByIdForFarmer(fieldId, farmerId) {
   return normalizeFieldRow(field);
 }
 
-export async function createFieldForFarmer(farmerId, payload) {
+export async function createFieldForFarmer(farmerId, payload, accessToken = null) {
   const now = new Date().toISOString();
   const shouldBeActive = Boolean(payload.isActive);
 
-  if (canUseSupabaseForUser(farmerId)) {
+  const dbClient = getDbClient(farmerId, accessToken);
+  if (dbClient) {
     const sbCreated = await trySupabase(async () => {
       if (shouldBeActive) {
-        await supabase
+        await dbClient
           .from('farmer_fields')
           .update({ is_active: false, updated_at: now })
           .eq('farmer_id', farmerId);
       }
 
-      const { data, error } = await supabase
+      const { data, error } = await dbClient
         .from('farmer_fields')
         .insert({
           farmer_id: farmerId,
@@ -165,8 +164,8 @@ export async function createFieldForFarmer(farmerId, payload) {
   return normalizeFieldRow(record);
 }
 
-export async function updateFieldForFarmer(fieldId, farmerId, payload) {
-  const existing = await getFieldByIdForFarmer(fieldId, farmerId);
+export async function updateFieldForFarmer(fieldId, farmerId, payload, accessToken = null) {
+  const existing = await getFieldByIdForFarmer(fieldId, farmerId, accessToken);
   if (!existing) {
     const err = new Error('Agricultural field not found.');
     err.statusCode = 404;
@@ -188,9 +187,10 @@ export async function updateFieldForFarmer(fieldId, farmerId, payload) {
     updated_at: now,
   };
 
-  if (canUseSupabaseForUser(farmerId)) {
+  const dbClient = getDbClient(farmerId, accessToken);
+  if (dbClient) {
     const sbUpdated = await trySupabase(async () => {
-      const { data, error } = await supabase
+      const { data, error } = await dbClient
         .from('farmer_fields')
         .update(updates)
         .eq('id', fieldId)
@@ -221,8 +221,8 @@ export async function updateFieldForFarmer(fieldId, farmerId, payload) {
   return normalizeFieldRow(marketplaceStore.data.farmer_fields[idx]);
 }
 
-export async function activateFieldForFarmer(fieldId, farmerId) {
-  const existing = await getFieldByIdForFarmer(fieldId, farmerId);
+export async function activateFieldForFarmer(fieldId, farmerId, accessToken = null) {
+  const existing = await getFieldByIdForFarmer(fieldId, farmerId, accessToken);
   if (!existing) {
     const err = new Error('Agricultural field not found.');
     err.statusCode = 404;
@@ -231,14 +231,15 @@ export async function activateFieldForFarmer(fieldId, farmerId) {
 
   const now = new Date().toISOString();
 
-  if (canUseSupabaseForUser(farmerId)) {
+  const dbClient = getDbClient(farmerId, accessToken);
+  if (dbClient) {
     const sbActivated = await trySupabase(async () => {
-      await supabase
+      await dbClient
         .from('farmer_fields')
         .update({ is_active: false, updated_at: now })
         .eq('farmer_id', farmerId);
 
-      const { data, error } = await supabase
+      const { data, error } = await dbClient
         .from('farmer_fields')
         .update({ is_active: true, updated_at: now })
         .eq('id', fieldId)
@@ -264,17 +265,18 @@ export async function activateFieldForFarmer(fieldId, farmerId) {
   return normalizeFieldRow(activated);
 }
 
-export async function deleteFieldForFarmer(fieldId, farmerId) {
-  const existing = await getFieldByIdForFarmer(fieldId, farmerId);
+export async function deleteFieldForFarmer(fieldId, farmerId, accessToken = null) {
+  const existing = await getFieldByIdForFarmer(fieldId, farmerId, accessToken);
   if (!existing) {
     const err = new Error('Agricultural field not found.');
     err.statusCode = 404;
     throw err;
   }
 
-  if (canUseSupabaseForUser(farmerId)) {
+  const dbClient = getDbClient(farmerId, accessToken);
+  if (dbClient) {
     const sbDeleted = await trySupabase(async () => {
-      const { error } = await supabase
+      const { error } = await dbClient
         .from('farmer_fields')
         .delete()
         .eq('id', fieldId)

@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import marketplaceStore from '../db/marketplaceStore.js';
-import { supabase, isConfigured, hasServiceRoleKey } from '../config/supabase.js';
+import { supabase, isConfigured, hasServiceRoleKey, getSupabaseClientForRequest } from '../config/supabase.js';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'agrisphere-dev-secret-key-2026';
 
@@ -65,15 +65,16 @@ function isEmailVerified(authUser) {
   );
 }
 
-async function syncSupabaseProfileRow(resolved) {
-  if (!isConfigured || !hasServiceRoleKey || !supabase || !resolved?.user) return;
+async function syncSupabaseProfileRow(resolved, accessToken = null) {
+  const dbClient = getSupabaseClientForRequest(accessToken);
+  if (!dbClient || !resolved?.user) return;
   const { user } = resolved;
   const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   if (!uuidRegex.test(String(user.id || ''))) return;
 
   try {
     const now = new Date().toISOString();
-    const { data: existingProfile, error: fetchErr } = await supabase
+    const { data: existingProfile, error: fetchErr } = await dbClient
       .from('profiles')
       .select('*')
       .eq('id', user.id)
@@ -94,7 +95,7 @@ async function syncSupabaseProfileRow(resolved) {
       resolved.needsOnboarding = !user.onboarding_completed;
       marketplaceStore.persist();
 
-      await supabase
+      await dbClient
         .from('profiles')
         .update({
           avatar_url: user.avatar_url || existingProfile.avatar_url || null,
@@ -106,7 +107,7 @@ async function syncSupabaseProfileRow(resolved) {
     }
 
     // Create profile only when one does not exist, keyed by stable authenticated user ID
-    await supabase.from('profiles').insert({
+    await dbClient.from('profiles').insert({
       id: user.id,
       full_name: user.full_name,
       email: user.email,
@@ -186,7 +187,7 @@ export async function verifySupabaseAccessToken(token) {
     avatarUrl,
   });
 
-  await syncSupabaseProfileRow(resolved);
+  await syncSupabaseProfileRow(resolved, token);
   return resolved;
 }
 
@@ -259,6 +260,7 @@ export const authenticateSupabaseGoogleToken = async (req, res, next) => {
     req.sellerProfile = resolved.sellerProfile;
     req.authNeedsOnboarding = Boolean(resolved.needsOnboarding);
     req.authProvider = resolved.authProvider;
+    req.supabaseAccessToken = resolved.authProvider === 'google' ? token : null;
     return next();
   } catch (err) {
     const status = err.statusCode || 401;
@@ -288,6 +290,7 @@ export const authenticateToken = async (req, res, next) => {
     req.sellerProfile = resolved.sellerProfile;
     req.authNeedsOnboarding = Boolean(resolved.needsOnboarding);
     req.authProvider = resolved.authProvider;
+    req.supabaseAccessToken = resolved.authProvider === 'google' ? token : null;
     return next();
   } catch (err) {
     const status = err.statusCode || 403;
@@ -311,6 +314,7 @@ export const optionalAuth = async (req, res, next) => {
       req.sellerProfile = resolved.sellerProfile;
       req.authNeedsOnboarding = Boolean(resolved.needsOnboarding);
       req.authProvider = resolved.authProvider;
+      req.supabaseAccessToken = resolved.authProvider === 'google' ? token : null;
     } catch {
       // ignore optional auth errors
     }
