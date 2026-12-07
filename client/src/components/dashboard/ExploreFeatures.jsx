@@ -12,6 +12,7 @@ import {
   MapPin,
   BookOpen,
   Warehouse,
+  Bot,
   ArrowRight,
 } from 'lucide-react';
 
@@ -103,6 +104,14 @@ const featureList = [
     icon: Warehouse,
     path: '/my-farm',
     iconColor: 'bg-emerald-100 text-emerald-800',
+  },
+  {
+    id: 'ai-chatbot',
+    title: 'AI Chatbot',
+    description: 'Get intelligent assistance with farming, crops, diseases, weather and agricultural decisions.',
+    icon: Bot,
+    path: '/ai-chatbot',
+    iconColor: 'bg-emerald-100 text-[#15803D]',
   },
 ];
 
