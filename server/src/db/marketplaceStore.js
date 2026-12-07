@@ -2440,14 +2440,22 @@ class MarketplaceStore {
     unit = 'kg',
     grade = 'Grade A',
     minExpectedPrice = null,
-    userLat = 15.8595,
-    userLng = 74.5075,
+    userLat = null,
+    userLng = null,
     maxDistanceKm = null,
     transportSettings = {},
     sortBy = 'net_profit', // 'net_profit' | 'gross_revenue' | 'price' | 'distance'
   } = {}) {
-    const lat = userLat != null ? Number(userLat) : 15.8595;
-    const lng = userLng != null ? Number(userLng) : 74.5075;
+    const lat = userLat != null && !Number.isNaN(Number(userLat)) ? Number(userLat) : null;
+    const lng = userLng != null && !Number.isNaN(Number(userLng)) ? Number(userLng) : null;
+    if (lat == null || lng == null) {
+      return {
+        buyers: [],
+        recommendation: null,
+        totalMatches: 0,
+        requiresLocation: true,
+      };
+    }
     const qty = Math.max(1, Number(quantity) || 100);
     const unitLower = (unit || 'kg').toLowerCase();
 

@@ -44,7 +44,6 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { useCart } from '../../context/CartContext.jsx';
 import { productApi, shopApi, buyerApi } from '../../services/api.js';
 import { calculateDistanceKm } from '../../services/marketService.js';
-import { KARNATAKA_DISTRICTS } from '../../utils/indianLocations.js';
 
 // Modals
 import CartDrawer from '../../components/marketplace/CartDrawer.jsx';
@@ -102,7 +101,7 @@ const PRODUCT_CATEGORIES = [
 ];
 
 const MarketplacePage = () => {
-  const { location, hasCoordinates, isGps, isGlobal, formattedName, setManualLocation } = useLocationContext();
+  const { activeField, hasActiveField, latitude, longitude, formattedName } = useLocationContext();
   const { user, sellerProfile, isAuthenticated, isSeller, isVerifiedSeller, openAuthModal, logout } = useAuth();
   const { openCart, totalItemCount } = useCart();
 
@@ -142,9 +141,6 @@ const MarketplacePage = () => {
   // Selected buyers for side-by-side comparison (IDs)
   const [comparedBuyerIds, setComparedBuyerIds] = useState(new Set());
 
-  // Manual District Override (if GPS unavailable or farmer wants to scout another district)
-  const [selectedDistrictOverride, setSelectedDistrictOverride] = useState('');
-
   // Modals for Selling Flow
   const [showProfitCalculator, setShowProfitCalculator] = useState(false);
   const [showComparisonModal, setShowComparisonModal] = useState(false);
@@ -175,14 +171,20 @@ const MarketplacePage = () => {
   const [showAdminModal, setShowAdminModal] = useState(false);
   const [reviewModalData, setReviewModalData] = useState(null);
 
-  // Extract Coordinates Safely
-  const userLat = hasCoordinates && location?.lat != null ? Number(location.lat) : 15.8595;
-  const userLng = hasCoordinates && location?.lng != null ? Number(location.lng) : 74.5075;
+  // Extract Coordinates Strictly from Selected Active Field
+  const hasCoordinates = Boolean(hasActiveField && latitude != null && longitude != null);
+  const userLat = hasCoordinates ? Number(latitude) : null;
+  const userLng = hasCoordinates ? Number(longitude) : null;
 
   // =========================================================================
   // 1. FETCH BUYERS & PROFIT CALCULATIONS
   // =========================================================================
   const fetchNearbyBuyers = useCallback(async () => {
+    if (!hasCoordinates || userLat == null || userLng == null) {
+      setDiscoveryData({ buyers: [], recommendation: null, totalMatches: 0 });
+      setLoadingBuyers(false);
+      return;
+    }
     setLoadingBuyers(true);
     try {
       const params = {
@@ -241,6 +243,12 @@ const MarketplacePage = () => {
   // 2. FETCH STORE PRODUCTS & SHOPS (BUY INPUTS MODE)
   // =========================================================================
   const loadMarketplaceData = useCallback(async () => {
+    if (!hasCoordinates || userLat == null || userLng == null) {
+      setProducts([]);
+      setShops([]);
+      setLoadingStore(false);
+      return;
+    }
     setLoadingStore(true);
     try {
       const productParams = {
@@ -334,8 +342,8 @@ const MarketplacePage = () => {
     if (hasCoordinates) {
       list.push({
         id: 'user-pin',
-        title: `Your Farm (${formattedName})`,
-        type: isGps ? 'GPS Location' : 'Farm Location',
+        title: `Your Field (${activeField?.field_name || formattedName})`,
+        type: 'Selected Field',
         position: [userLat, userLng],
         color: '#2563EB',
         description: `Coordinates: ${userLat.toFixed(4)}°N, ${userLng.toFixed(4)}°E`,
@@ -375,10 +383,10 @@ const MarketplacePage = () => {
     }
 
     return list;
-  }, [hasCoordinates, isGps, userLat, userLng, formattedName, activeTab, discoveryData.buyers, shops]);
+  }, [hasCoordinates, activeField?.field_name, userLat, userLng, formattedName, activeTab, discoveryData.buyers, shops]);
 
   const activeBuyer = discoveryData.buyers.find((b) => b.id === selectedBuyerId);
-  const mapCenter = activeBuyer ? activeBuyer.position : [userLat, userLng];
+  const mapCenter = activeBuyer ? activeBuyer.position : hasCoordinates ? [userLat, userLng] : [20.5937, 78.9629];
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 space-y-6">
@@ -405,12 +413,8 @@ const MarketplacePage = () => {
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {/* Active Location Indicator */}
             <div className="flex items-center gap-1.5 bg-gray-50 border border-slate-200 rounded-2xl px-3 py-2 text-xs text-gray-800 shadow-2xs">
-              {isGps ? (
-                <Navigation className="w-3.5 h-3.5 text-emerald-700 animate-pulse" />
-              ) : (
-                <MapPin className="w-3.5 h-3.5 text-emerald-700" />
-              )}
-              <span className="font-bold truncate max-w-[140px]">{formattedName}</span>
+              <MapPin className="w-3.5 h-3.5 text-emerald-700" />
+              <span className="font-bold truncate max-w-[180px]">{formattedName}</span>
             </div>
 
             {/* My Selling Enquiries Trigger */}
@@ -693,27 +697,6 @@ const MarketplacePage = () => {
                   </select>
                 </div>
 
-                {/* Manual District Selection */}
-                <div className="flex items-center gap-1.5">
-                  <span className="text-gray-500 font-semibold">Mandi District:</span>
-                  <select
-                    value={selectedDistrictOverride}
-                    onChange={(e) => {
-                      const dist = e.target.value;
-                      setSelectedDistrictOverride(dist);
-                      if (dist && setManualLocation) {
-                        setManualLocation({ state: 'Karnataka', district: dist, city: dist });
-                      }
-                    }}
-                    className="px-2.5 py-1.5 bg-gray-50 border border-gray-200 rounded-xl font-bold text-gray-800 outline-none focus:border-emerald-600 max-w-[150px]"
-                  >
-                    <option value="">Current ({formattedName})</option>
-                    {KARNATAKA_DISTRICTS.map((d) => (
-                      <option key={d} value={d}>{d}</option>
-                    ))}
-                  </select>
-                </div>
-
                 {/* Sort By Filter */}
                 <div className="flex items-center gap-1.5">
                   <ArrowUpDown className="w-3.5 h-3.5 text-emerald-700" />
@@ -906,6 +889,14 @@ const MarketplacePage = () => {
                       Evaluating nearby buying rates and calculating net profits...
                     </span>
                   </div>
+                ) : !hasCoordinates ? (
+                  <div className="bg-white rounded-3xl border border-amber-200 bg-amber-50/50 p-10 text-center text-amber-900 space-y-2">
+                    <AlertCircle className="w-10 h-10 text-amber-600 mx-auto" />
+                    <h3 className="text-base font-bold">No registered field selected</h3>
+                    <p className="text-xs text-amber-800 max-w-md mx-auto leading-relaxed">
+                      Please select a registered agricultural field to discover verified nearby buyers, markets, and transport-adjusted profit estimates for your field&apos;s exact coordinates.
+                    </p>
+                  </div>
                 ) : discoveryData.buyers.length === 0 ? (
                   <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center text-gray-500 space-y-3">
                     <AlertCircle className="w-12 h-12 text-gray-300 mx-auto" />
@@ -913,8 +904,8 @@ const MarketplacePage = () => {
                       No verified buyers found in this radius for "{sellingCrop}"
                     </h3>
                     <p className="text-xs text-gray-500 max-w-md mx-auto leading-relaxed">
-                      Real buyers may operate slightly outside this distance radius. Try expanding the search radius to{' '}
-                      <strong>25 km</strong> or <strong>50 km</strong>, or select a nearby APMC district.
+                      No verified buyers or collection centres matched within this distance from {activeField?.field_name || formattedName}. Try expanding the search radius to{' '}
+                      <strong>25 km</strong>, <strong>50 km</strong>, or <strong>All Regions</strong>.
                     </p>
                     <div className="flex justify-center gap-2 pt-2">
                       <button

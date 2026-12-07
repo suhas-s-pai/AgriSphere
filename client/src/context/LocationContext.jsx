@@ -195,10 +195,20 @@ export const LocationProvider = ({ children }) => {
         // ignore
       }
 
-      // Mandatory field selection: only restore if explicitly chosen in THIS session
-      const nextActive = sessionSelectedId
-        ? nextFields.find((f) => f.id === sessionSelectedId) || null
-        : null;
+      // Restore active field from session or Supabase persisted activeField
+      const nextActive =
+        (sessionSelectedId && nextFields.find((f) => f.id === sessionSelectedId)) ||
+        (data.activeField && nextFields.find((f) => f.id === data.activeField.id)) ||
+        nextFields.find((f) => f.is_active) ||
+        null;
+
+      if (nextActive?.id) {
+        try {
+          sessionStorage.setItem(SELECTED_FIELD_SESSION_KEY, nextActive.id);
+        } catch {
+          // ignore
+        }
+      }
 
       if (!isMountedRef.current) return nextFields;
       setFields(nextFields);

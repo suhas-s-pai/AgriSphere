@@ -4,20 +4,20 @@ import { shopApi } from '../../services/api';
 import { useLocationContext } from '../../context/LocationContext';
 
 const SuggestShopModal = ({ isOpen, onClose, onShopSuggested }) => {
-  const { location } = useLocationContext();
+  const { latitude, longitude, district, state } = useLocationContext();
 
   const [formData, setFormData] = useState({
     name: '',
     category: 'Fertilizer & Pesticide Depot',
     shop_type: 'Agricultural Input Store',
     address: '',
-    district: location?.district || 'Belagavi',
-    state: location?.state || 'Karnataka',
+    district: district || '',
+    state: state || '',
     pincode: '',
     contact: '',
     operating_hours: 'Mon - Sat: 08:30 AM - 06:00 PM',
-    latitude: location?.lat || 15.8595,
-    longitude: location?.lng || 74.5075,
+    latitude: latitude ?? '',
+    longitude: longitude ?? '',
     inventory_summary: 'Seeds, Fertilizers, Sprayers, Bio-pesticides',
   });
 
@@ -28,15 +28,16 @@ const SuggestShopModal = ({ isOpen, onClose, onShopSuggested }) => {
   if (!isOpen) return null;
 
   const handleUseCurrentLocation = () => {
-    if (location?.lat && location?.lng) {
+    if (latitude != null && longitude != null) {
       setFormData((prev) => ({
         ...prev,
-        latitude: location.lat,
-        longitude: location.lng,
-        district: location.district || prev.district,
+        latitude,
+        longitude,
+        district: district || prev.district,
+        state: state || prev.state,
       }));
     } else {
-      alert('Current GPS location is not available. Please allow location access or input manually.');
+      alert('No registered field coordinates available. Please select a field or enter coordinates manually.');
     }
   };
 

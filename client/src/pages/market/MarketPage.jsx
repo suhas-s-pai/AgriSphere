@@ -106,7 +106,7 @@ const MarketPage = () => {
       if (match) return match.position;
     }
     if (hasCoords) return [latitude, longitude];
-    return apmcMarkets[0]?.position || [15.8497, 74.4977];
+    return apmcMarkets[0]?.position || [20.5937, 78.9629];
   }, [selectedMarketId, apmcMarkets, hasCoords, latitude, longitude]);
 
   return (
