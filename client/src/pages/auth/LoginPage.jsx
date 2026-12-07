@@ -57,13 +57,7 @@ const LoginPage = () => {
       } else if (needsFieldRegistration) {
         navigate('/field-registration', { replace: true });
       } else {
-        let sessionFieldId = null;
-        try {
-          sessionFieldId = sessionStorage.getItem('agrisphere_selected_field_id');
-        } catch {
-          // ignore
-        }
-        navigate(sessionFieldId ? fromPath : '/select-field', { replace: true });
+        navigate(fromPath || '/dashboard', { replace: true });
       }
     }
   }, [

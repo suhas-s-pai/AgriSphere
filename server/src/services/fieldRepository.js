@@ -15,12 +15,31 @@ function ensureStoreFields() {
   }
 }
 
+function isNetworkConnectivityError(err) {
+  const msg = String(err?.message || err || '').toLowerCase();
+  return (
+    msg.includes('fetch failed') ||
+    msg.includes('econnrefused') ||
+    msg.includes('enotfound') ||
+    msg.includes('etimedout') ||
+    msg.includes('network')
+  );
+}
+
 async function trySupabase(fn) {
   try {
     return await fn();
   } catch (err) {
-    console.warn('[FIELD SUPABASE FALLBACK]', err?.message || err);
-    return null;
+    if (isNetworkConnectivityError(err)) {
+      console.warn('[FIELD SUPABASE FALLBACK]', err?.message || err);
+      return null;
+    }
+    // Surface real PostgreSQL / RLS / schema errors instead of pretending fields = []
+    console.error('[FIELD SUPABASE ERROR]', err?.code || '', err?.message || err);
+    const dbErr = new Error(err?.message || 'Database error while accessing agricultural fields.');
+    dbErr.statusCode = err?.code === '42501' ? 403 : 500;
+    dbErr.code = err?.code || 'SUPABASE_FIELD_ERROR';
+    throw dbErr;
   }
 }
 

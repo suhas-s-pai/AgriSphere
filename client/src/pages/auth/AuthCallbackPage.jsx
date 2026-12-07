@@ -81,18 +81,6 @@ const AuthCallbackPage = () => {
           return;
         }
 
-        // Mandatory field selection on every sign-in (unless already selected in this session)
-        let sessionFieldId = null;
-        try {
-          sessionFieldId = sessionStorage.getItem('agrisphere_selected_field_id');
-        } catch {
-          // ignore
-        }
-        if (!sessionFieldId) {
-          navigate('/select-field', { replace: true });
-          return;
-        }
-
         let target = '/dashboard';
         try {
           const savedRedirect = sessionStorage.getItem(POST_AUTH_REDIRECT_KEY);

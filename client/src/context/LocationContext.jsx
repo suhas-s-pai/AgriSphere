@@ -38,6 +38,7 @@ export const LocationProvider = ({ children }) => {
   const [fields, setFields] = useState([]);
   const [activeField, setActiveField] = useState(null);
   const [fieldsLoading, setFieldsLoading] = useState(false);
+  const [fieldsInitialized, setFieldsInitialized] = useState(false);
   const [fieldsError, setFieldsError] = useState(null);
 
   const [weatherData, setWeatherData] = useState(null);
@@ -178,6 +179,7 @@ export const LocationProvider = ({ children }) => {
       setActiveField(null);
       setWeatherData(null);
       setFieldsError(null);
+      setFieldsInitialized(false);
       return [];
     }
 
@@ -188,22 +190,27 @@ export const LocationProvider = ({ children }) => {
       const data = res?.data?.data || {};
       const nextFields = Array.isArray(data.fields) ? data.fields : [];
 
-      let sessionSelectedId = null;
+      let savedSelectedId = null;
       try {
-        sessionSelectedId = sessionStorage.getItem(SELECTED_FIELD_SESSION_KEY);
+        savedSelectedId =
+          localStorage.getItem(SELECTED_FIELD_SESSION_KEY) ||
+          sessionStorage.getItem(SELECTED_FIELD_SESSION_KEY);
       } catch {
         // ignore
       }
 
-      // Restore active field from session or Supabase persisted activeField
+      // Restore previously selected field if it belongs to this authenticated user,
+      // otherwise use backend activeField or automatically select the first registered field.
       const nextActive =
-        (sessionSelectedId && nextFields.find((f) => f.id === sessionSelectedId)) ||
+        (savedSelectedId && nextFields.find((f) => f.id === savedSelectedId)) ||
         (data.activeField && nextFields.find((f) => f.id === data.activeField.id)) ||
         nextFields.find((f) => f.is_active) ||
+        nextFields[0] ||
         null;
 
       if (nextActive?.id) {
         try {
+          localStorage.setItem(SELECTED_FIELD_SESSION_KEY, nextActive.id);
           sessionStorage.setItem(SELECTED_FIELD_SESSION_KEY, nextActive.id);
         } catch {
           // ignore
@@ -214,10 +221,13 @@ export const LocationProvider = ({ children }) => {
       setFields(nextFields);
       setActiveField(nextActive);
       setFieldCount(nextFields.length);
+      setFieldsInitialized(true);
       return nextFields;
     } catch (err) {
       if (!isMountedRef.current) return [];
-      setFieldsError(err?.response?.data?.message || 'Unable to load registered fields.');
+      // Do NOT treat a database/network failure as zero fields
+      setFieldsError(err?.response?.data?.message || 'Unable to load your registered fields from the database.');
+      setFieldsInitialized(true);
       return [];
     } finally {
       if (isMountedRef.current) setFieldsLoading(false);
@@ -249,6 +259,7 @@ export const LocationProvider = ({ children }) => {
 
   const clearSessionLocation = useCallback(() => {
     try {
+      localStorage.removeItem(SELECTED_FIELD_SESSION_KEY);
       sessionStorage.removeItem(SELECTED_FIELD_SESSION_KEY);
       localStorage.removeItem('agrisphere_soil_test_v1');
       localStorage.removeItem('agrisphere_registered_farm_v1');
@@ -265,6 +276,7 @@ export const LocationProvider = ({ children }) => {
     try {
       localStorage.removeItem('agrisphere_soil_test_v1');
       localStorage.removeItem('agrisphere_registered_farm_v1');
+      localStorage.setItem(SELECTED_FIELD_SESSION_KEY, fieldId);
       sessionStorage.setItem(SELECTED_FIELD_SESSION_KEY, fieldId);
     } catch {
       // ignore
@@ -288,6 +300,7 @@ export const LocationProvider = ({ children }) => {
     }
     if (payload.isActive && data.activeField) {
       try {
+        localStorage.setItem(SELECTED_FIELD_SESSION_KEY, data.activeField.id);
         sessionStorage.setItem(SELECTED_FIELD_SESSION_KEY, data.activeField.id);
       } catch {
         // ignore
@@ -322,13 +335,23 @@ export const LocationProvider = ({ children }) => {
     setFieldCount(nextFields.length);
     if (deletingActive) {
       try {
+        localStorage.removeItem(SELECTED_FIELD_SESSION_KEY);
         sessionStorage.removeItem(SELECTED_FIELD_SESSION_KEY);
         localStorage.removeItem('agrisphere_soil_test_v1');
         localStorage.removeItem('agrisphere_registered_farm_v1');
       } catch {
         // ignore
       }
-      setActiveField(null);
+      const fallbackActive = nextFields[0] || null;
+      setActiveField(fallbackActive);
+      if (fallbackActive?.id) {
+        try {
+          localStorage.setItem(SELECTED_FIELD_SESSION_KEY, fallbackActive.id);
+          sessionStorage.setItem(SELECTED_FIELD_SESSION_KEY, fallbackActive.id);
+        } catch {
+          // ignore
+        }
+      }
       setWeatherData(null);
     }
     return { ...data, deletedWasActive: deletingActive };
@@ -405,6 +428,7 @@ export const LocationProvider = ({ children }) => {
     activeField,
     hasActiveField,
     fieldsLoading,
+    fieldsInitialized,
     fieldsError,
     reloadFields,
     selectActiveField,

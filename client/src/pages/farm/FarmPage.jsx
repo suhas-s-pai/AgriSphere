@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Warehouse,
   MapPin,
@@ -82,8 +83,18 @@ const FarmPage = () => {
   const [serverError, setServerError] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
 
+  const [searchParams, setSearchParams] = useSearchParams();
   // Tab: 'existing' (My Existing Fields) | 'add' (Add New Field)
-  const [activeTab, setActiveTab] = useState('existing');
+  const [activeTab, setActiveTab] = useState(() =>
+    searchParams.get('action') === 'add' ? 'add' : 'existing'
+  );
+
+  useEffect(() => {
+    if (searchParams.get('action') === 'add') {
+      setActiveTab('add');
+      setDrawMode('idle');
+    }
+  }, [searchParams]);
 
   // Selected field ID (synced with activeField)
   const [selectedFieldId, setSelectedFieldId] = useState(activeField?.id || null);
@@ -614,7 +625,10 @@ const FarmPage = () => {
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab('existing')}
+            onClick={() => {
+              setActiveTab('existing');
+              if (searchParams.has('action')) setSearchParams({});
+            }}
             className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
               activeTab === 'existing'
                 ? 'bg-[#15803D] text-white shadow-2xs'

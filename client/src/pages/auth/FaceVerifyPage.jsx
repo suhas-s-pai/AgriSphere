@@ -42,7 +42,7 @@ const FaceVerifyPage = () => {
       if (needsFieldRegistration) {
         navigate('/field-registration', { replace: true });
       } else {
-        navigate('/select-field', { replace: true });
+        navigate('/dashboard', { replace: true });
       }
     }
   }, [
@@ -79,7 +79,7 @@ const FaceVerifyPage = () => {
     if (needsFieldRegistration) {
       navigate('/field-registration', { replace: true });
     } else {
-      navigate('/select-field', { replace: true });
+      navigate('/dashboard', { replace: true });
     }
   };
 
