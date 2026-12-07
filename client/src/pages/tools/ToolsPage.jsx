@@ -201,21 +201,38 @@ const ToolsPage = () => {
   const userLng = longitude ?? 78.9629;
   const hasUserCoords = latitude != null && longitude != null;
 
-  // Compute live distance from active user coordinates
+  // Compute live distance from active field coordinates (strictly within 30 km)
   const equipmentDealersWithDistances = useMemo(() => {
-    // Keep the original curated directory, but do not show distant Belagavi sample entries
-    // as if they were local to a farmer in another district.
-    const curated = baseEquipmentDealers.map((item) => ({
+    const curatedAll = baseEquipmentDealers.map((item) => ({
       ...item,
       distanceKm: hasUserCoords ? calculateDistanceKm(userLat, userLng, item.position[0], item.position[1]) : null,
-      source: 'AgriSphere directory',
-    })).filter((item) => !hasUserCoords || item.distanceKm <= 50);
-    const combined = [...curated, ...discoveredDealers];
+      source: 'AgriSphere curated directory',
+    }));
+    const curated = curatedAll.filter((item) => hasUserCoords && item.distanceKm != null && item.distanceKm <= 30);
+    const nearbyDiscovered = (discoveredDealers || []).filter(
+      (item) => !hasUserCoords || (item.distanceKm != null && item.distanceKm <= 30)
+    );
+    const combined = [...nearbyDiscovered, ...curated];
     const unique = combined.filter((item, index, all) => all.findIndex((x) =>
       (x.id && x.id === item.id) || (x.title || x.name || '').toLowerCase() === (item.title || item.name || '').toLowerCase()
     ) === index);
+
+    if (import.meta.env.DEV && hasUserCoords) {
+      console.debug('[AgriSphere Tools Sync]', {
+        activeFieldId: activeField?.id,
+        activeFieldName: activeField?.field_name,
+        latitude: userLat,
+        longitude: userLng,
+        city,
+        district,
+        source: 'OpenStreetMap',
+        returnedCount: unique.length,
+        filteredOutCurated: curatedAll.length - curated.length,
+      });
+    }
+
     return unique.sort((a, b) => (a.distanceKm ?? 99999) - (b.distanceKm ?? 99999));
-  }, [hasUserCoords, userLat, userLng, discoveredDealers]);
+  }, [hasUserCoords, userLat, userLng, discoveredDealers, activeField?.id, activeField?.field_name, city, district]);
 
   // Filter Dealers
   const filteredDealers = useMemo(() => {

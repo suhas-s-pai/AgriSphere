@@ -5,9 +5,11 @@ import { useLocationContext } from '../../context/LocationContext.jsx';
 import { getCommodityPrices } from '../../services/marketService.js';
 
 const MarketPricesPanel = () => {
-  const { activeField, city, district, state } = useLocationContext();
-  const prices = getCommodityPrices({ state, district }).slice(0, 5);
-  const regionLabel = district || city || state || activeField?.field_name || 'Active Field';
+  const { activeField, city, district, state, latitude, longitude } = useLocationContext();
+  const prices = getCommodityPrices({ state, district, city, latitude, longitude }).slice(0, 5);
+  const regionLabel = activeField?.field_name
+    ? `${activeField.field_name} (${city || district || state || 'Active Field'})`
+    : district || city || state || 'Active Field';
 
   return (
     <div className="bg-white rounded-xl border border-slate-200 p-6">
@@ -31,7 +33,7 @@ const MarketPricesPanel = () => {
       {prices.length === 0 ? (
         <div className="mt-4 p-6 rounded-xl bg-[#F8FAF6] border border-slate-200 flex items-center gap-3 text-xs text-slate-600">
           <AlertCircle className="w-5 h-5 text-amber-500 shrink-0" />
-          <span>No recent market data available for this location.</span>
+          <span>No verified market price reports are currently available for your selected field location.</span>
         </div>
       ) : (
         <div className="mt-4 overflow-x-auto">

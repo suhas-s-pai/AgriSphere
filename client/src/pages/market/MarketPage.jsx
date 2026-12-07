@@ -27,7 +27,7 @@ import { findNearbyAgriculturalPlaces } from '../../services/nearbyPlacesService
 const categories = ['All', 'Vegetables', 'Grains & Pulses', 'Commercial Crops', 'Oilseeds', 'Spices'];
 
 const MarketPage = () => {
-  const { latitude, longitude, city, district, state, formattedName, isGlobal, isGps } =
+  const { activeField, latitude, longitude, city, district, state, formattedName, isGlobal, isGps } =
     useLocationContext();
 
   const [selectedCategory, setSelectedCategory] = useState('All');
@@ -49,20 +49,37 @@ const MarketPage = () => {
     return () => { active = false; };
   }, [latitude, longitude]);
 
-  // Nearby APMC markets sorted by geographical proximity to coordinates
+  // Nearby APMC / OpenStreetMap markets sorted by geographical proximity to active field (within 30 km)
   const apmcMarkets = useMemo(() => {
-    const curated = getMarketsByLocation({ latitude, longitude, state, district })
-      .filter((market) => latitude == null || longitude == null || market.distance <= 100);
-    const combined = [...curated, ...discoveredMarkets];
-    return combined.filter((item, index, all) => all.findIndex((x) =>
+    const allCurated = getMarketsByLocation({ latitude, longitude, state, district });
+    const curated = allCurated.filter(
+      (market) => latitude == null || longitude == null || (market.distance != null && market.distance <= 30)
+    );
+    const combined = [...discoveredMarkets, ...curated];
+    const unique = combined.filter((item, index, all) => all.findIndex((x) =>
       (x.id && x.id === item.id) || (x.name || '').toLowerCase() === (item.name || '').toLowerCase()
     ) === index).sort((a, b) => (a.distance ?? 99999) - (b.distance ?? 99999));
-  }, [latitude, longitude, state, district, discoveredMarkets]);
 
-  // Verified Agmarknet prices for user's state / district
+    if (import.meta.env.DEV && latitude != null && longitude != null) {
+      console.debug('[AgriSphere Market Sync]', {
+        activeFieldId: activeField?.id,
+        activeFieldName: activeField?.field_name,
+        latitude,
+        longitude,
+        city,
+        district,
+        source: 'OpenStreetMap + APMC Directory',
+        nearbyMarketsCount: unique.length,
+        filteredOutCurated: allCurated.length - curated.length,
+      });
+    }
+    return unique;
+  }, [latitude, longitude, state, district, city, discoveredMarkets, activeField?.id, activeField?.field_name]);
+
+  // Verified Agmarknet prices strictly matching local active field proximity
   const mandiRatesData = useMemo(() => {
-    return getCommodityPrices({ state, district, cropQuery: searchQuery, latitude, longitude });
-  }, [state, district, searchQuery, latitude, longitude]);
+    return getCommodityPrices({ state, district, city, cropQuery: searchQuery, latitude, longitude });
+  }, [state, district, city, searchQuery, latitude, longitude]);
 
   const filteredRates = useMemo(() => {
     return mandiRatesData.filter((item) => {
@@ -292,7 +309,7 @@ const MarketPage = () => {
 
               {filteredRates.length === 0 && (
                 <div className="py-8 text-center text-xs text-[#64748B]">
-                  No commodity matches your filter or selected APMC market.
+                  No verified market price reports are currently available for your selected field location.
                 </div>
               )}
             </div>
