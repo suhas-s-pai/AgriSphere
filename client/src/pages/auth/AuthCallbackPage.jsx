@@ -16,13 +16,20 @@ const AuthCallbackPage = () => {
     let cancelled = false;
 
     const completeGoogleCallback = async () => {
+      const hashParams = new URLSearchParams(
+        window.location.hash ? window.location.hash.replace(/^#/, '') : ''
+      );
       const oauthError =
         searchParams.get('error_description') ||
-        searchParams.get('error');
+        searchParams.get('error') ||
+        searchParams.get('error_code') ||
+        hashParams.get('error_description') ||
+        hashParams.get('error') ||
+        hashParams.get('error_code');
 
       if (oauthError) {
         if (!cancelled) {
-          setError(decodeURIComponent(oauthError));
+          setError(decodeURIComponent(oauthError.replace(/\+/g, ' ')));
         }
         return;
       }
@@ -35,32 +42,74 @@ const AuthCallbackPage = () => {
       }
 
       try {
+        // Wait for Supabase's initial URL detection/exchange and preserve any initialization error,
+        // because supabase.auth.getSession() swallows errors returned by initializePromise.
+        const initResult = await supabase.auth.initialize().catch((err) => ({ error: err }));
+        const initError = initResult?.error || null;
+
         let session = null;
         const { data: initialData, error: initialErr } = await supabase.auth.getSession();
         if (initialErr) throw initialErr;
         session = initialData?.session || null;
 
-        // If PKCE code is in URL and session wasn't exchanged automatically yet, exchange it now
+        // Recover implicit-grant hash tokens if they ever arrive without an active session
+        const hashAccessToken = hashParams.get('access_token');
+        const hashRefreshToken = hashParams.get('refresh_token');
+        if (!session && hashAccessToken && hashRefreshToken) {
+          const { data: hashSessionData, error: hashSessionErr } =
+            await supabase.auth.setSession({
+              access_token: hashAccessToken,
+              refresh_token: hashRefreshToken,
+            });
+          if (hashSessionErr) throw hashSessionErr;
+          session = hashSessionData?.session || null;
+          if (session && window.location.hash) {
+            window.history.replaceState(
+              window.history.state,
+              '',
+              window.location.pathname + window.location.search
+            );
+          }
+        }
+
+        // If PKCE code is in URL and initialize() hasn't already failed exchanging it, exchange it now
         const authCode = searchParams.get('code');
-        if (!session && authCode) {
-          const { data: exchangeData, error: exchangeErr } =
-            await supabase.auth.exchangeCodeForSession(authCode);
-          if (exchangeErr) throw exchangeErr;
-          session = exchangeData?.session || null;
+        const flowId = searchParams.get('sb_flow_id');
+        if (!session && authCode && !initError) {
+          try {
+            const { data: exchangeData, error: exchangeErr } =
+              await supabase.auth.exchangeCodeForSession(
+                authCode,
+                flowId ? { flowId } : undefined
+              );
+            if (exchangeErr) throw exchangeErr;
+            session = exchangeData?.session || null;
+          } catch (exchangeErr) {
+            // If Supabase's detectSessionInUrl exchanged the code concurrently, re-check session once
+            const { data: retryData } = await supabase.auth.getSession();
+            session = retryData?.session || null;
+            if (!session) {
+              throw exchangeErr;
+            }
+          }
+        }
+
+        if (!session && initError) {
+          throw initError;
         }
 
         if (!session?.access_token) {
           throw new Error(
-            'Could not complete Google sign-in session. Please try continuing with Google again.'
+            'No active Google sign-in session or OAuth callback parameters were found. Please return to Sign In and try again.'
           );
         }
 
         const result = await syncGoogleSessionWithBackend(session.access_token);
+        if (cancelled) return;
+
         if (!result.success) {
           await supabase.auth.signOut().catch(() => {});
-          if (!cancelled) {
-            setError(result.message || 'Account verification failed.');
-          }
+          setError(result.message || 'Account verification failed.');
           return;
         }
 
@@ -76,24 +125,7 @@ const AuthCallbackPage = () => {
           return;
         }
 
-        if (Number(result.fieldCount || 0) === 0) {
-          navigate('/field-registration', { replace: true });
-          return;
-        }
-
-        // Mandatory field selection on every sign-in (unless already selected in this session)
-        let sessionFieldId = null;
-        try {
-          sessionFieldId = sessionStorage.getItem('agrisphere_selected_field_id');
-        } catch {
-          // ignore
-        }
-        if (!sessionFieldId) {
-          navigate('/select-field', { replace: true });
-          return;
-        }
-
-        let target = '/dashboard';
+        let target = '/my-farm';
         try {
           const savedRedirect = sessionStorage.getItem(POST_AUTH_REDIRECT_KEY);
           if (savedRedirect && savedRedirect.startsWith('/')) {

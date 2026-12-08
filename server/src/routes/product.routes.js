@@ -33,12 +33,21 @@ router.get('/', optionalAuth, (req, res) => {
     userLat,
     userLng,
     maxDistanceKm,
+    nationwide,
     sort,
     sellerId,
   } = req.query;
 
-  const lat = userLat ? Number(userLat) : null;
-  const lng = userLng ? Number(userLng) : null;
+  const lat = userLat != null && userLat !== '' && !Number.isNaN(Number(userLat)) ? Number(userLat) : null;
+  const lng = userLng != null && userLng !== '' && !Number.isNaN(Number(userLng)) ? Number(userLng) : null;
+  const isNationwide = nationwide === 'true' || maxDistanceKm === 'all';
+  const effectiveMaxDistanceKm = isNationwide
+    ? null
+    : maxDistanceKm != null && maxDistanceKm !== '' && !Number.isNaN(Number(maxDistanceKm))
+    ? Number(maxDistanceKm)
+    : lat != null && lng != null
+    ? 30
+    : null;
 
   const products = marketplaceStore.listProducts({
     category,
@@ -50,7 +59,7 @@ router.get('/', optionalAuth, (req, res) => {
     isHarvestedProduce: isHarvestedProduce !== undefined ? isHarvestedProduce === 'true' : undefined,
     userLat: lat,
     userLng: lng,
-    maxDistanceKm,
+    maxDistanceKm: effectiveMaxDistanceKm,
     sort,
     sellerId,
   });

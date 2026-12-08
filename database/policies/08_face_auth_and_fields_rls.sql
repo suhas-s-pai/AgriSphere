@@ -8,6 +8,12 @@ ALTER TABLE public.face_enrollments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.face_verification_sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.face_auth_audit_logs ENABLE ROW LEVEL SECURITY;
 
+-- Ensure authenticated users can insert/update their own profile row
+DROP POLICY IF EXISTS "Users can insert their own profile" ON public.profiles;
+CREATE POLICY "Users can insert their own profile"
+ON public.profiles FOR INSERT
+WITH CHECK (auth.uid() = id);
+
 -- ----------------------------------------------------------------------------
 -- 1. FARMER FIELDS POLICIES (Farmers access only their own fields)
 -- ----------------------------------------------------------------------------

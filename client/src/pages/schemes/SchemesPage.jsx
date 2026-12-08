@@ -505,8 +505,8 @@ const SchemesPage = () => {
   const [selectedScheme, setSelectedScheme] = useState(null);
   const [showOfficesMap, setShowOfficesMap] = useState(false);
 
-  const userLat = latitude ?? 15.8497;
-  const userLng = longitude ?? 74.4977;
+  const userLat = latitude ?? 20.5937;
+  const userLng = longitude ?? 78.9629;
   const hasUserCoords = latitude != null && longitude != null;
 
   // Compute live distances for extension offices

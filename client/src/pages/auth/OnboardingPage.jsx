@@ -25,6 +25,7 @@ const OnboardingPage = () => {
     needsFaceVerification,
     needsFieldRegistration,
     setFaceSessionToken,
+    refreshAuthState,
     logout,
   } = useAuth();
 
@@ -78,14 +79,24 @@ const OnboardingPage = () => {
       throw new Error('Please accept the biometric enrollment consent checkbox before enrolling.');
     }
 
-    const res = await faceApi.enroll({
-      fullName: trimmedName,
-      challengeId,
-      descriptor,
-      livenessEvidence,
-      qualityScore,
-      consentAccepted: true,
-    });
+    let res;
+    try {
+      res = await faceApi.enroll({
+        fullName: trimmedName,
+        challengeId,
+        descriptor,
+        livenessEvidence,
+        qualityScore,
+        consentAccepted: true,
+      });
+    } catch (err) {
+      if (err?.response?.data?.code === 'FACE_ALREADY_ENROLLED') {
+        await refreshAuthState();
+        navigate('/face-verify', { replace: true });
+        return;
+      }
+      throw err;
+    }
 
     const data = res?.data?.data;
     if (!data?.faceSessionToken) {

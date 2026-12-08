@@ -24,11 +24,14 @@ async function syncFarmerRoleIfHasFields(user, fields, accessToken = null) {
     marketplaceStore.persist();
     const dbClient = getSupabaseClientForRequest(accessToken);
     if (dbClient && UUID_REGEX.test(String(user.id || ''))) {
-      await dbClient
-        .from('profiles')
-        .update({ role: 'farmer', updated_at: now })
-        .eq('id', user.id)
-        .catch(() => {});
+      try {
+        await dbClient
+          .from('profiles')
+          .update({ role: 'farmer', updated_at: now })
+          .eq('id', user.id);
+      } catch {
+        // non-critical profile role sync fallback
+      }
     }
   }
 }
@@ -70,6 +73,19 @@ const onboardingSchema = z.object({
   gstin: z.string().trim().max(30).optional(),
 });
 
+async function safeListFieldsForAuthSession(userId, accessToken) {
+  try {
+    return await listFieldsForFarmer(userId, accessToken);
+  } catch (err) {
+    console.warn('[AUTH SESSION FIELDS FALLBACK]', err?.code || '', err?.message || err);
+    try {
+      return await listFieldsForFarmer(userId, null);
+    } catch {
+      return [];
+    }
+  }
+}
+
 /**
  * POST /api/v1/auth/google/session
  * Verifies the Supabase Google OAuth access token via Supabase Auth getUser(),
@@ -77,31 +93,46 @@ const onboardingSchema = z.object({
  * and returns the AgriSphere user, sellerProfile, and onboarding status.
  */
 router.post('/google/session', authenticateSupabaseGoogleToken, async (req, res) => {
-  const enrollment = await getEnrollmentByFarmerId(req.user.id);
-  const fields = await listFieldsForFarmer(req.user.id, req.supabaseAccessToken);
-  await syncFarmerRoleIfHasFields(req.user, fields, req.supabaseAccessToken);
-  const faceEnrolled = Boolean(enrollment);
-  const profileCompleted = Boolean(req.user.profile_completed || (req.user.onboarding_completed && faceEnrolled));
-  const faceVerifiedForSession = checkFaceSessionStatus(req);
-  const needsCombinedOnboarding = Boolean(req.authNeedsOnboarding || !faceEnrolled || !profileCompleted);
+  try {
+    const enrollment = await getEnrollmentByFarmerId(req.user.id);
+    const fields = await safeListFieldsForAuthSession(req.user.id, req.supabaseAccessToken);
+    await syncFarmerRoleIfHasFields(req.user, fields, req.supabaseAccessToken);
+    const faceEnrolled = Boolean(enrollment);
+    const profileCompleted = Boolean(
+      req.user.profile_completed ||
+        (req.user.onboarding_completed && faceEnrolled) ||
+        (faceEnrolled && req.user.full_name)
+    );
+    const faceVerifiedForSession = checkFaceSessionStatus(req);
+    const needsCombinedOnboarding = Boolean(
+      !faceEnrolled && (req.authNeedsOnboarding || !profileCompleted)
+    );
 
-  return res.status(200).json({
-    status: 'success',
-    message: req.authNeedsOnboarding
-      ? 'Google sign-in verified. Please complete your farmer profile and face enrollment.'
-      : 'Google sign-in verified successfully.',
-    data: {
-      user: sanitizeUser(req.user),
-      sellerProfile: req.sellerProfile || null,
-      needsOnboarding: Boolean(req.authNeedsOnboarding),
-      needsCombinedOnboarding,
-      needsFaceEnrollment: !faceEnrolled,
-      profileCompleted,
-      faceEnrolled,
-      fieldCount: fields.length,
-      faceVerifiedForSession,
-    },
-  });
+    return res.status(200).json({
+      status: 'success',
+      message: req.authNeedsOnboarding
+        ? 'Google sign-in verified. Please complete your farmer profile and face enrollment.'
+        : 'Google sign-in verified successfully.',
+      data: {
+        user: sanitizeUser(req.user),
+        sellerProfile: req.sellerProfile || null,
+        needsOnboarding: Boolean(req.authNeedsOnboarding),
+        needsCombinedOnboarding,
+        needsFaceEnrollment: !faceEnrolled,
+        profileCompleted,
+        faceEnrolled,
+        fieldCount: fields.length,
+        faceVerifiedForSession,
+      },
+    });
+  } catch (error) {
+    console.error('[GOOGLE SESSION ERROR]', error?.code || '', error?.message || error);
+    return res.status(error?.statusCode || 500).json({
+      status: 'error',
+      code: error?.code || 'GOOGLE_SESSION_ERROR',
+      message: error?.message || 'Failed to restore user session and registered fields.',
+    });
+  }
 });
 
 /**
@@ -154,28 +185,43 @@ router.post('/logout', (_req, res) => {
  * Retrieve the current authenticated user & seller profile
  */
 router.get('/me', authenticateToken, async (req, res) => {
-  const enrollment = await getEnrollmentByFarmerId(req.user.id);
-  const fields = await listFieldsForFarmer(req.user.id, req.supabaseAccessToken);
-  await syncFarmerRoleIfHasFields(req.user, fields, req.supabaseAccessToken);
-  const faceEnrolled = Boolean(enrollment);
-  const profileCompleted = Boolean(req.user.profile_completed || (req.user.onboarding_completed && faceEnrolled));
-  const faceVerifiedForSession = checkFaceSessionStatus(req);
-  const needsCombinedOnboarding = Boolean(req.authNeedsOnboarding || !faceEnrolled || !profileCompleted);
+  try {
+    const enrollment = await getEnrollmentByFarmerId(req.user.id);
+    const fields = await safeListFieldsForAuthSession(req.user.id, req.supabaseAccessToken);
+    await syncFarmerRoleIfHasFields(req.user, fields, req.supabaseAccessToken);
+    const faceEnrolled = Boolean(enrollment);
+    const profileCompleted = Boolean(
+      req.user.profile_completed ||
+        (req.user.onboarding_completed && faceEnrolled) ||
+        (faceEnrolled && req.user.full_name)
+    );
+    const faceVerifiedForSession = checkFaceSessionStatus(req);
+    const needsCombinedOnboarding = Boolean(
+      !faceEnrolled && (req.authNeedsOnboarding || !profileCompleted)
+    );
 
-  return res.status(200).json({
-    status: 'success',
-    data: {
-      user: sanitizeUser(req.user),
-      sellerProfile: req.sellerProfile || null,
-      needsOnboarding: Boolean(req.authNeedsOnboarding),
-      needsCombinedOnboarding,
-      needsFaceEnrollment: !faceEnrolled,
-      profileCompleted,
-      faceEnrolled,
-      fieldCount: fields.length,
-      faceVerifiedForSession,
-    },
-  });
+    return res.status(200).json({
+      status: 'success',
+      data: {
+        user: sanitizeUser(req.user),
+        sellerProfile: req.sellerProfile || null,
+        needsOnboarding: Boolean(req.authNeedsOnboarding),
+        needsCombinedOnboarding,
+        needsFaceEnrollment: !faceEnrolled,
+        profileCompleted,
+        faceEnrolled,
+        fieldCount: fields.length,
+        faceVerifiedForSession,
+      },
+    });
+  } catch (error) {
+    console.error('[GET ME ERROR]', error?.code || '', error?.message || error);
+    return res.status(error?.statusCode || 500).json({
+      status: 'error',
+      code: error?.code || 'AUTH_ME_ERROR',
+      message: error?.message || 'Failed to load user profile and registered fields.',
+    });
+  }
 });
 
 /**

@@ -41,10 +41,14 @@ const LoginPage = () => {
     needsFieldRegistration,
     user,
     loading,
+    authError,
+    clearAuthError,
   } = useAuth();
 
   const [errorMessage, setErrorMessage] = useState('');
   const [isRedirecting, setIsRedirecting] = useState(false);
+
+  const displayedError = errorMessage || authError;
 
   const fromPath = location.state?.from?.pathname || '/dashboard';
 
@@ -54,16 +58,8 @@ const LoginPage = () => {
         navigate('/onboarding', { replace: true });
       } else if (needsFaceVerification) {
         navigate('/face-verify', { replace: true });
-      } else if (needsFieldRegistration) {
-        navigate('/field-registration', { replace: true });
       } else {
-        let sessionFieldId = null;
-        try {
-          sessionFieldId = sessionStorage.getItem('agrisphere_selected_field_id');
-        } catch {
-          // ignore
-        }
-        navigate(sessionFieldId ? fromPath : '/select-field', { replace: true });
+        navigate(fromPath && fromPath !== '/' && fromPath !== '/dashboard' ? fromPath : '/my-farm', { replace: true });
       }
     }
   }, [
@@ -78,6 +74,7 @@ const LoginPage = () => {
 
   const handleGoogleContinue = async () => {
     setErrorMessage('');
+    clearAuthError();
     setIsRedirecting(true);
     try {
       const res = await signInWithGoogle({ redirectToPath: fromPath });
@@ -120,10 +117,10 @@ const LoginPage = () => {
             </p>
           </div>
 
-          {errorMessage && (
+          {displayedError && (
             <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2">
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-              <span>{errorMessage}</span>
+              <span>{displayedError}</span>
             </div>
           )}
 

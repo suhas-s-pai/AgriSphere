@@ -505,4 +505,154 @@ describe('AgriSphere Face Authentication, Combined Onboarding & Multiple Fields 
     assert.equal(afterDelMeBody.data.faceEnrolled, false);
     assert.equal(afterDelMeBody.data.fieldCount, 0);
   });
+
+  it('maps Google user UUID consistently, rejects mismatched farmer IDs, and persists fields across re-login', async () => {
+    const { createFieldForFarmer } = await import('../src/services/fieldRepository.js');
+    const farmerCToken = 'sb-token-farmer-c-uuid';
+    const farmerCId = crypto.randomUUID();
+    const farmerCEmail = `farmer.c.${Date.now()}@gmail.com`;
+
+    // Register Farmer C in mock verifier
+    setSupabaseAuthVerifierForTesting(async (token) => {
+      if (token === farmerCToken) {
+        return {
+          id: farmerCId,
+          email: farmerCEmail,
+          email_confirmed_at: '2026-01-01T00:00:00Z',
+          app_metadata: { provider: 'google', providers: ['google'] },
+          user_metadata: { full_name: 'Suresh Patil', email_verified: true },
+        };
+      }
+      throw new Error('Unexpected test token');
+    });
+
+    // 1. New Google user session creates profile keyed by exact Supabase UUID
+    const session1 = await fetch(`${baseUrl}/auth/google/session`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${farmerCToken}` },
+    });
+    const session1Body = await session1.json();
+    assert.equal(session1.status, 200);
+    assert.equal(session1Body.data.user.id, farmerCId);
+
+    // 2. Complete combined onboarding + face enrollment
+    const ch = (await (await fetch(`${baseUrl}/face/challenge`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${farmerCToken}` },
+    })).json()).data;
+
+    const enrollRes = await fetch(`${baseUrl}/face/enroll`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${farmerCToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        fullName: 'Suresh Patil',
+        challengeId: ch.challengeId,
+        descriptor: farmerADescriptor,
+        livenessEvidence: buildValidLiveness(ch.challengeType),
+        consentAccepted: true,
+      }),
+    });
+    const enrollBody = await enrollRes.json();
+    assert.equal(enrollRes.status, 201);
+    const faceSessionC1 = enrollBody.data.faceSessionToken;
+
+    // 3. Reject mismatched farmer ID (e.g. if user.id !== supabaseAuthUid)
+    await assert.rejects(
+      () =>
+        createFieldForFarmer(
+          farmerCId,
+          {
+            fieldName: 'Mismatched Field',
+            address: 'Test Village',
+            latitude: 12.900102,
+            longitude: 74.986123,
+          },
+          null,
+          { supabaseAuthUid: crypto.randomUUID() }
+        ),
+      (err) => err.code === 'FARMER_ID_MISMATCH' && err.statusCode === 403
+    );
+
+    // 4. Register field 'Ram' with matching profile UUID
+    const createRes = await fetch(`${baseUrl}/fields`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${farmerCToken}`,
+        'X-Face-Session': faceSessionC1,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        fieldName: 'Ram',
+        address: 'Bantwal, Dakshina Kannada, Karnataka',
+        latitude: 12.900102,
+        longitude: 74.986123,
+        cropName: 'Arecanut',
+        areaAcres: 2.5,
+        isActive: true,
+      }),
+    });
+    const createBody = await createRes.json();
+    assert.equal(createRes.status, 201);
+    assert.equal(createBody.data.field.farmer_id, farmerCId);
+    assert.equal(createBody.data.field.field_name, 'Ram');
+
+    // 5. Simulate sign-out & fresh Google sign-in: existing profile & fieldCount are retrieved
+    const session2 = await fetch(`${baseUrl}/auth/google/session`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${farmerCToken}` },
+    });
+    const session2Body = await session2.json();
+    assert.equal(session2.status, 200);
+    assert.equal(session2Body.data.user.id, farmerCId);
+    assert.equal(session2Body.data.fieldCount, 1);
+    assert.equal(session2Body.data.faceEnrolled, true);
+    assert.equal(session2Body.data.profileCompleted, true);
+    assert.equal(session2Body.data.needsCombinedOnboarding, false);
+    assert.equal(session2Body.data.faceVerifiedForSession, false);
+
+    // Verify face for new session and confirm 'Ram' is returned by GET /fields
+    const ch2 = (await (await fetch(`${baseUrl}/face/challenge`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${farmerCToken}` },
+    })).json()).data;
+
+    const verifyRes = await fetch(`${baseUrl}/face/verify`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${farmerCToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        challengeId: ch2.challengeId,
+        descriptor: farmerADescriptor,
+        livenessEvidence: buildValidLiveness(ch2.challengeType),
+      }),
+    });
+    const verifyBody = await verifyRes.json();
+    const consumeRes = await fetch(`${baseUrl}/face/token/consume`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${farmerCToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ verificationToken: verifyBody.data.verificationToken }),
+    });
+    const consumeBody = await consumeRes.json();
+    const faceSessionC2 = consumeBody.data.faceSessionToken;
+
+    const listRes = await fetch(`${baseUrl}/fields`, {
+      headers: {
+        Authorization: `Bearer ${farmerCToken}`,
+        'X-Face-Session': faceSessionC2,
+      },
+    });
+    const listBody = await listRes.json();
+    assert.equal(listRes.status, 200);
+    assert.equal(listBody.data.fields.length, 1);
+    assert.equal(listBody.data.fields[0].field_name, 'Ram');
+    assert.equal(listBody.data.fields[0].farmer_id, farmerCId);
+  });
 });

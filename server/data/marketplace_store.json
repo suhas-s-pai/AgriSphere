@@ -9,196 +9,39 @@
       "role": "admin",
       "district": "Belagavi",
       "state": "Karnataka",
-      "created_at": "2026-11-20T04:51:51.890Z"
+      "created_at": "2026-12-07T19:52:33.638Z"
     },
     {
-      "id": "a00fe431-8d45-4d51-9118-aea70296fdf7",
+      "id": "farmer-patil-seed-id",
       "full_name": "Basavaraj Patil",
       "email": "patil@farm.karnataka.in",
       "mobile_number": "+91 98455 33102",
-      "password_hash": "$2b$10$TO.uDrwEy.ik8jp2/lp9VeemCkoCEPUzdV8Qo6LJTKYKDnYl5emay",
+      "password_hash": "$2b$10$EiYBZV8H/8fJSiimgcwt/efmXOZSOy9F.mWRsmZ97.OuKEbA1Vllu",
       "role": "farmer",
       "district": "Belagavi",
       "state": "Karnataka",
       "pincode": "591102",
-      "created_at": "2026-11-20T04:55:36.908Z",
-      "updated_at": "2026-12-07T07:23:29.563Z",
-      "supabase_auth_id": "e6dd8fb4-8cb4-4dad-b600-259ec0b30a25",
-      "email_verified": true,
-      "auth_provider": "google",
-      "avatar_url": "https://lh3.googleusercontent.com/a/patil-avatar",
-      "onboarding_completed": true,
-      "last_login_at": "2026-12-07T07:23:29.563Z"
+      "created_at": "2026-12-07T19:52:33.639Z"
     },
     {
-      "id": "3c03db50-4310-4c3a-90ce-48fbce32ac0d",
-      "full_name": "Ananya Sharma",
-      "email": "ananya@agribuyer.in",
-      "mobile_number": "+91 98451 99887",
-      "password_hash": "$2b$10$mk3UcytjQkgZPxUBPkb5s.OyfPaIlIAXMhlk8TqpwLsFoXN1iSjZO",
-      "role": "buyer",
-      "district": "Bengaluru Urban",
-      "state": "Karnataka",
-      "pincode": "560001",
-      "created_at": "2026-11-20T04:55:36.975Z",
-      "updated_at": "2026-11-20T04:55:36.975Z"
-    },
-    {
-      "id": "40caacdf-3294-42e3-9d8b-53e0e75d2292",
-      "full_name": "Basavaraj Patil",
-      "email": "patil_1795150592032@farm.karnataka.in",
-      "mobile_number": "+91 9815634720",
-      "password_hash": "$2b$10$1hKk7x8jNfCQRKUmnOJELuPNvxUFALs9ufzRbBF3j2/WfnXuF74sC",
-      "role": "farmer",
+      "id": "shop-kssc-user-id",
+      "full_name": "KSSC Depot Manager",
+      "email": "belagavi@kssc.karnataka.gov.in",
+      "mobile_number": "+91 831 245 8820",
+      "password_hash": "$2b$10$EiYBZV8H/8fJSiimgcwt/efmXOZSOy9F.mWRsmZ97.OuKEbA1Vllu",
+      "role": "shop",
       "district": "Belagavi",
       "state": "Karnataka",
-      "pincode": "591102",
-      "created_at": "2026-11-20T04:56:32.129Z",
-      "updated_at": "2026-11-20T04:56:32.129Z"
+      "pincode": "590016",
+      "created_at": "2026-12-07T19:52:33.639Z"
     },
     {
-      "id": "804bab52-c912-4cfb-adea-a533bf389bd3",
-      "full_name": "Ananya Sharma",
-      "email": "ananya_1795150592032@agribuyer.in",
-      "mobile_number": "+91 9728252771",
-      "password_hash": "$2b$10$.TGMLJQRFjSFzUNf9qIJ6uzzXp8wi0IBi71yRpCVfYmvglMBKT7s6",
-      "role": "buyer",
-      "district": "Bengaluru Urban",
-      "state": "Karnataka",
-      "pincode": "560001",
-      "created_at": "2026-11-20T04:56:32.205Z",
-      "updated_at": "2026-11-20T04:56:32.205Z"
-    },
-    {
-      "id": "79eff65c-899c-46f5-a678-059a54baa279",
-      "full_name": "Mallikarjun Goundi",
-      "email": "farmer_1795151533800@farm.in",
-      "mobile_number": "+91 99000 47528",
-      "password_hash": "$2b$10$1h/udr63LgkZ6HK6mjQ8peuHS4b6kLrVl.ASGoNrI9QDeMO70jAoy",
-      "role": "farmer",
-      "district": "Belagavi",
-      "state": "Karnataka",
-      "pincode": "591102",
-      "created_at": "2026-11-20T05:12:13.889Z",
-      "updated_at": "2026-11-20T05:12:13.889Z"
-    },
-    {
-      "id": "db1756b2-03f0-478d-8983-f692a835fab6",
-      "full_name": "Suresh Angadi",
-      "email": "buyer_1795151533800@agrisphere.org",
-      "mobile_number": "+91 98450 72421",
-      "password_hash": "$2b$10$K8s5cuJG9lebyLzCYTjBSOkQTsu7pG6kMYr8NBzU3PS.FPZbjYZ/e",
-      "role": "buyer",
-      "district": "Belagavi",
-      "state": "Karnataka",
-      "pincode": "590001",
-      "created_at": "2026-11-20T05:12:13.953Z",
-      "updated_at": "2026-11-20T05:12:13.953Z"
-    },
-    {
-      "id": "5d1f9eac-4c0d-48ef-b62f-5439edc22a37",
-      "full_name": "Mallikarjun Goundi",
-      "email": "farmer_1795151636631@farm.in",
-      "mobile_number": "+91 99000 78446",
-      "password_hash": "$2b$10$nJSBd39bNEl.4WY8s3jSvugG3aRJOl8ZiNGx/oy9inBFEjoVQDZkO",
-      "role": "farmer",
-      "district": "Belagavi",
-      "state": "Karnataka",
-      "pincode": "591102",
-      "created_at": "2026-11-20T05:13:56.723Z",
-      "updated_at": "2026-11-20T05:13:56.723Z"
-    },
-    {
-      "id": "d21e3bd4-fa29-405f-b2f8-0b67ad101d82",
-      "full_name": "Suresh Angadi",
-      "email": "buyer_1795151636631@agrisphere.org",
-      "mobile_number": "+91 98450 63790",
-      "password_hash": "$2b$10$awd20DTXsNznXSoGl.wia.KpUMzrnf.fAt3YPXvFuOa7RlTEX9eVK",
-      "role": "buyer",
-      "district": "Belagavi",
-      "state": "Karnataka",
-      "pincode": "590001",
-      "created_at": "2026-11-20T05:13:56.790Z",
-      "updated_at": "2026-11-20T05:13:56.790Z"
-    },
-    {
-      "id": "ff3c7052-0f52-40a7-bf2f-0727f80ae5cc",
-      "full_name": "Mallikarjun Goundi",
-      "email": "farmer_1795151695995@farm.in",
-      "mobile_number": "+91 99000 28315",
-      "password_hash": "$2b$10$N/M6gej/6Uh1ljVS/d2khO5TbqGIb/x6WlBx7zHv5n6CVa/Be0nDO",
-      "role": "farmer",
-      "district": "Belagavi",
-      "state": "Karnataka",
-      "pincode": "591102",
-      "created_at": "2026-11-20T05:14:56.082Z",
-      "updated_at": "2026-11-20T05:14:56.082Z"
-    },
-    {
-      "id": "19c15d43-69ad-49b0-ad7e-f5d37235698e",
-      "full_name": "Suresh Angadi",
-      "email": "buyer_1795151695995@agrisphere.org",
-      "mobile_number": "+91 98450 21306",
-      "password_hash": "$2b$10$awTx2Hv0Hk39/xYEZtR4u.pG3VNytKK0wgJt8x8wBUAncfmRNsRp2",
-      "role": "buyer",
-      "district": "Belagavi",
-      "state": "Karnataka",
-      "pincode": "590001",
-      "created_at": "2026-11-20T05:14:56.152Z",
-      "updated_at": "2026-11-20T05:14:56.152Z"
-    },
-    {
-      "id": "0ebe40aa-d7e9-4fbb-9c8c-e6a8ca11fb06",
-      "full_name": "Mallikarjun Goundi",
-      "email": "farmer_1795186865944@farm.in",
-      "mobile_number": "+91 99000 95809",
-      "password_hash": "$2b$10$q7fyThQtF092IcDqcw7UO.f56XxymiC1i87BoE0joaD8lq9z6R1GK",
-      "role": "farmer",
-      "district": "Belagavi",
-      "state": "Karnataka",
-      "pincode": "591102",
-      "created_at": "2026-11-20T15:01:06.095Z",
-      "updated_at": "2026-11-20T15:01:06.095Z"
-    },
-    {
-      "id": "8b79e791-fb9c-401c-91f2-b697662b8d6e",
-      "full_name": "Suresh Angadi",
-      "email": "buyer_1795186865944@agrisphere.org",
-      "mobile_number": "+91 98450 44610",
-      "password_hash": "$2b$10$l9iVLa/2nNn7qBGaFjwss.m7eaFT/TB5KHbBdFrklHFh2Qo.Vol.u",
-      "role": "buyer",
-      "district": "Belagavi",
-      "state": "Karnataka",
-      "pincode": "590001",
-      "created_at": "2026-11-20T15:01:06.164Z",
-      "updated_at": "2026-11-20T15:01:06.164Z"
-    },
-    {
-      "id": "836266ec-a454-49aa-9f46-53dd9ee816a8",
-      "full_name": "Shravya Naik",
-      "email": "shravyanaik1832@gmail.com",
+      "id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "supabase_auth_id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "full_name": "Sharayu Ankolekar",
+      "email": "sharayuankolekar@gmail.com",
       "mobile_number": null,
-      "password_hash": "$2b$10$yOPbcmefmbqn0XXMPNyjRuz.gU8Y6B4QCMnajYqcwt1orjJbkvhma",
-      "role": "farmer",
-      "district": "Belagavi",
-      "state": "Karnataka",
-      "pincode": "590001",
-      "created_at": "2026-11-23T17:46:57.779Z",
-      "updated_at": "2026-11-30T16:04:07.890Z",
-      "supabase_auth_id": "03425aad-39b6-4393-b42a-e3b23d8bc57b",
-      "email_verified": true,
-      "auth_provider": "google",
-      "avatar_url": "https://lh3.googleusercontent.com/a/ACg8ocLJZvy9wri3JqrHRI7FKo5oTBv0cnCEB6Lnv9MgxkrMFGaz=s96-c",
-      "onboarding_completed": true,
-      "last_login_at": "2026-11-30T16:04:07.890Z"
-    },
-    {
-      "id": "4d265ca7-4fa3-447c-b210-66fd28ea5197",
-      "supabase_auth_id": "4d265ca7-4fa3-447c-b210-66fd28ea5197",
-      "full_name": "Anand Kulkarni",
-      "email": "new.google.farmer.1796628209581@gmail.com",
-      "mobile_number": null,
-      "avatar_url": "https://lh3.googleusercontent.com/a/anand",
+      "avatar_url": "https://lh3.googleusercontent.com/a/ACg8ocK9eBfuR21rlZirxUbTk1QbYu97QA2NDtQ4oDrTXc7R3ln1WcwF=s96-c",
       "auth_provider": "google",
       "email_verified": true,
       "onboarding_completed": true,
@@ -207,17 +50,19 @@
       "district": "Belagavi",
       "state": "Karnataka",
       "pincode": null,
-      "created_at": "2026-12-07T07:23:29.590Z",
-      "updated_at": "2026-12-07T07:23:29.661Z",
-      "last_login_at": "2026-12-07T07:23:29.661Z"
+      "created_at": "2026-12-07T19:58:42.603Z",
+      "updated_at": "2026-12-08T13:37:14.260Z",
+      "last_login_at": "2026-12-08T13:37:14.260Z",
+      "profile_completed": true,
+      "face_enrolled": true
     }
   ],
   "seller_profiles": [
     {
-      "id": "3b1f373b-1063-4855-af9c-0aa548236371",
-      "user_id": "a00fe431-8d45-4d51-9118-aea70296fdf7",
+      "id": "seller-patil-id",
+      "user_id": "farmer-patil-seed-id",
       "seller_type": "farmer",
-      "business_name": "Patil Organic Farms",
+      "business_name": "Patil Organic Farms & Produce Hub",
       "contact_number": "+91 98455 33102",
       "email": "patil@farm.karnataka.in",
       "address": "Bailhongal Road, Near Toll Plaza",
@@ -226,204 +71,51 @@
       "district": "Belagavi",
       "state": "Karnataka",
       "pincode": "591102",
-      "latitude": null,
-      "longitude": null,
-      "gstin": null,
-      "verification_status": "pending",
-      "verification_notes": null,
-      "is_verified_badge": false,
-      "bank_account_number": null,
-      "bank_ifsc": null,
-      "created_at": "2026-11-20T04:55:36.908Z",
-      "updated_at": "2026-11-20T04:55:36.908Z"
-    },
-    {
-      "id": "00cb4bc2-58be-400b-8aac-f4d8ef399b42",
-      "user_id": "40caacdf-3294-42e3-9d8b-53e0e75d2292",
-      "seller_type": "farmer",
-      "business_name": "Patil Organic Farms",
-      "contact_number": "+91 9815634720",
-      "email": "patil_1795150592032@farm.karnataka.in",
-      "address": "Bailhongal Road, Near Toll Plaza",
-      "village": "Bailhongal",
-      "taluk": "Bailhongal",
-      "district": "Belagavi",
-      "state": "Karnataka",
-      "pincode": "591102",
-      "latitude": null,
-      "longitude": null,
+      "latitude": 15.832,
+      "longitude": 74.524,
       "gstin": null,
       "verification_status": "approved",
-      "verification_notes": "Land RTC and farmer ID verified via Karnataka Bhoomi records.",
+      "verification_notes": "Verified landholding via Karnataka Bhoomi RTC Pahani survey 84.",
       "is_verified_badge": true,
-      "bank_account_number": null,
-      "bank_ifsc": null,
-      "created_at": "2026-11-20T04:56:32.129Z",
-      "updated_at": "2026-11-20T04:56:32.282Z"
+      "bank_account_number": "XXXXXX5012",
+      "bank_ifsc": "SBIN0001234",
+      "created_at": "2026-12-07T19:52:33.639Z",
+      "updated_at": "2026-12-07T19:52:33.639Z"
     },
     {
-      "id": "cfd17857-7bfe-45f9-8f25-92afcbd6d75b",
-      "user_id": "79eff65c-899c-46f5-a678-059a54baa279",
-      "seller_type": "farmer",
-      "business_name": "Goundi Organic Agro Farm",
-      "contact_number": "+91 99000 47528",
-      "email": "farmer_1795151533800@farm.in",
-      "address": "Bailhongal, Karnataka",
-      "village": "Bailhongal",
-      "taluk": "Bailhongal",
+      "id": "seller-kssc-id",
+      "user_id": "shop-kssc-user-id",
+      "seller_type": "shop",
+      "business_name": "KSSC Certified State Seed Depot",
+      "contact_number": "+91 831 245 8820",
+      "email": "belagavi@kssc.karnataka.gov.in",
+      "address": "Gate 2, APMC Market Yard, Belagavi",
+      "village": "Belagavi APMC",
+      "taluk": "Belagavi",
       "district": "Belagavi",
       "state": "Karnataka",
-      "pincode": "591102",
-      "latitude": null,
-      "longitude": null,
-      "gstin": null,
-      "verification_status": "pending",
-      "verification_notes": null,
-      "is_verified_badge": false,
-      "bank_account_number": null,
-      "bank_ifsc": null,
-      "created_at": "2026-11-20T05:12:13.890Z",
-      "updated_at": "2026-11-20T05:12:13.890Z"
-    },
-    {
-      "id": "a94aba4f-acdf-480f-991e-47c299eec11b",
-      "user_id": "5d1f9eac-4c0d-48ef-b62f-5439edc22a37",
-      "seller_type": "farmer",
-      "business_name": "Goundi Organic Agro Farm",
-      "contact_number": "+91 99000 78446",
-      "email": "farmer_1795151636631@farm.in",
-      "address": "Bailhongal, Karnataka",
-      "village": "Bailhongal",
-      "taluk": "Bailhongal",
-      "district": "Belagavi",
-      "state": "Karnataka",
-      "pincode": "591102",
-      "latitude": null,
-      "longitude": null,
-      "gstin": null,
-      "verification_status": "pending",
-      "verification_notes": null,
-      "is_verified_badge": false,
-      "bank_account_number": null,
-      "bank_ifsc": null,
-      "created_at": "2026-11-20T05:13:56.724Z",
-      "updated_at": "2026-11-20T05:13:56.724Z"
-    },
-    {
-      "id": "251744b9-8f0d-4175-9496-767aae6b51a6",
-      "user_id": "ff3c7052-0f52-40a7-bf2f-0727f80ae5cc",
-      "seller_type": "farmer",
-      "business_name": "Goundi Organic Agro Farm",
-      "contact_number": "+91 99000 28315",
-      "email": "farmer_1795151695995@farm.in",
-      "address": "Bailhongal, Karnataka",
-      "village": "Bailhongal",
-      "taluk": "Bailhongal",
-      "district": "Belagavi",
-      "state": "Karnataka",
-      "pincode": "591102",
-      "latitude": null,
-      "longitude": null,
-      "gstin": null,
-      "verification_status": "pending",
-      "verification_notes": null,
-      "is_verified_badge": false,
-      "bank_account_number": null,
-      "bank_ifsc": null,
-      "created_at": "2026-11-20T05:14:56.083Z",
-      "updated_at": "2026-11-20T05:14:56.083Z"
-    },
-    {
-      "id": "dfca6cef-4175-4f45-a4d8-d5d85108b4d1",
-      "user_id": "0ebe40aa-d7e9-4fbb-9c8c-e6a8ca11fb06",
-      "seller_type": "farmer",
-      "business_name": "Goundi Organic Agro Farm",
-      "contact_number": "+91 99000 95809",
-      "email": "farmer_1795186865944@farm.in",
-      "address": "Bailhongal, Karnataka",
-      "village": "Bailhongal",
-      "taluk": "Bailhongal",
-      "district": "Belagavi",
-      "state": "Karnataka",
-      "pincode": "591102",
-      "latitude": null,
-      "longitude": null,
-      "gstin": null,
-      "verification_status": "pending",
-      "verification_notes": null,
-      "is_verified_badge": false,
-      "bank_account_number": null,
-      "bank_ifsc": null,
-      "created_at": "2026-11-20T15:01:06.095Z",
-      "updated_at": "2026-11-20T15:01:06.095Z"
-    },
-    {
-      "id": "98e8d560-641e-4a69-9773-075c40738c5a",
-      "user_id": "836266ec-a454-49aa-9f46-53dd9ee816a8",
-      "seller_type": "farmer",
-      "business_name": "Shravya Naik's Organic Farm",
-      "contact_number": null,
-      "email": "shravyanaik1832@gmail.com",
-      "address": "Belagavi, Karnataka",
-      "village": null,
-      "taluk": null,
-      "district": "Belagavi",
-      "state": "Karnataka",
-      "pincode": "590001",
-      "latitude": null,
-      "longitude": null,
-      "gstin": null,
-      "verification_status": "pending",
-      "verification_notes": null,
-      "is_verified_badge": false,
-      "bank_account_number": null,
-      "bank_ifsc": null,
-      "created_at": "2026-11-23T17:46:57.780Z",
-      "updated_at": "2026-11-23T17:46:57.780Z"
-    },
-    {
-      "id": "f9547bc4-cb72-451d-94bd-c311ffbf67cb",
-      "user_id": "4d265ca7-4fa3-447c-b210-66fd28ea5197",
-      "seller_type": "farmer",
-      "business_name": "Kulkarni Organic Farm",
-      "contact_number": "Not provided",
-      "email": "new.google.farmer.1796628209581@gmail.com",
-      "address": "Belagavi, Karnataka",
-      "village": null,
-      "taluk": null,
-      "district": "Belagavi",
-      "state": "Karnataka",
-      "pincode": "590001",
-      "latitude": null,
-      "longitude": null,
-      "gstin": null,
-      "verification_status": "pending",
-      "verification_notes": null,
-      "is_verified_badge": false,
-      "bank_account_number": null,
-      "bank_ifsc": null,
-      "created_at": "2026-12-07T07:23:29.650Z",
-      "updated_at": "2026-12-07T07:23:29.650Z"
+      "pincode": "590016",
+      "latitude": 15.8595,
+      "longitude": 74.5075,
+      "gstin": "29AAACK1234F1Z1",
+      "verification_status": "approved",
+      "verification_notes": "Official Karnataka State Seed Corporation institutional depot.",
+      "is_verified_badge": true,
+      "bank_account_number": "XXXXXX9800",
+      "bank_ifsc": "CNRB0002400",
+      "created_at": "2026-12-07T19:52:33.639Z",
+      "updated_at": "2026-12-07T19:52:33.639Z"
     }
   ],
   "seller_verification_documents": [
     {
-      "id": "7bec4c49-2b9c-447b-98db-cf3cd1712a49",
-      "seller_id": "3b1f373b-1063-4855-af9c-0aa548236371",
+      "id": "doc-patil-1",
+      "seller_id": "seller-patil-id",
       "document_type": "rtc_pahani",
-      "document_url": "https://storage.agrisphere.org/docs/rtc-bailhongal-84.pdf",
+      "document_url": "https://bhoomi.karnataka.gov.in/rtc/bailhongal/84",
       "document_name": "RTC Pahani Survey 84 Bailhongal",
-      "status": "submitted",
-      "created_at": "2026-11-20T04:55:37.047Z"
-    },
-    {
-      "id": "e0a9457e-4d82-449a-80b9-4a8b79a189ed",
-      "seller_id": "00cb4bc2-58be-400b-8aac-f4d8ef399b42",
-      "document_type": "rtc_pahani",
-      "document_url": "https://storage.agrisphere.org/docs/rtc-bailhongal-84.pdf",
-      "document_name": "RTC Pahani Survey 84 Bailhongal",
-      "status": "submitted",
-      "created_at": "2026-11-20T04:56:32.278Z"
+      "status": "verified",
+      "created_at": "2026-12-07T19:52:33.639Z"
     }
   ],
   "marketplace_categories": [
@@ -431,81 +123,91 @@
       "id": "cat-seeds",
       "slug": "seeds",
       "name": "Seeds",
-      "description": "Certified seeds",
+      "description": "Certified high-germination foundation seeds",
       "icon_name": "Sprout",
-      "display_order": 1
+      "display_order": 1,
+      "is_active": true
     },
     {
       "id": "cat-fertilizers",
       "slug": "fertilizers",
       "name": "Fertilizers",
-      "description": "Mineral & chemical nutrients",
+      "description": "Chemical and mineral macro-nutrients (NPK, Urea, DAP)",
       "icon_name": "Layers",
-      "display_order": 2
+      "display_order": 2,
+      "is_active": true
     },
     {
       "id": "cat-organic-fert",
       "slug": "organic_fertilizers",
       "name": "Organic Fertilizers",
-      "description": "Compost & organic inputs",
+      "description": "Lab-tested vermicompost, cow dung manure, compost",
       "icon_name": "Leaf",
-      "display_order": 3
+      "display_order": 3,
+      "is_active": true
     },
     {
       "id": "cat-bio-fert",
       "slug": "bio_fertilizers",
       "name": "Bio-Fertilizers",
-      "description": "Microbial bio-cultures",
+      "description": "Microbial cultures (Trichoderma, Rhizobium, PSB)",
       "icon_name": "FlaskConical",
-      "display_order": 4
+      "display_order": 4,
+      "is_active": true
     },
     {
       "id": "cat-pesticides",
       "slug": "pesticides_crop_protection",
       "name": "Pesticides and Crop Protection",
-      "description": "Bio and approved protection",
+      "description": "Approved biological, neem, and chemical plant protectors",
       "icon_name": "ShieldCheck",
-      "display_order": 5
+      "display_order": 5,
+      "is_active": true
     },
     {
       "id": "cat-machinery",
       "slug": "agricultural_machinery",
       "name": "Agricultural Machinery",
-      "description": "Tractors and tillers",
+      "description": "Tractors, power tillers, rotavators, and diesel engines",
       "icon_name": "Tractor",
-      "display_order": 6
+      "display_order": 6,
+      "is_active": true
     },
     {
       "id": "cat-irrigation",
       "slug": "irrigation_equipment",
       "name": "Irrigation Equipment",
-      "description": "Drip and sprinklers",
+      "description": "Drip laterals, micro-sprinklers, filters, and pump units",
       "icon_name": "Droplets",
-      "display_order": 7
+      "display_order": 7,
+      "is_active": true
     },
     {
       "id": "cat-tools",
       "slug": "farming_tools",
       "name": "Farming Tools",
-      "description": "Sprayers and farm gear",
+      "description": "Knapsack battery sprayers, tarpaulins, mulching film, shears",
       "icon_name": "Wrench",
-      "display_order": 8
+      "display_order": 8,
+      "is_active": true
     },
     {
       "id": "cat-animal",
       "slug": "animal_husbandry",
       "name": "Animal Husbandry Supplies",
-      "description": "Cattle and poultry feed",
+      "description": "Cattle feed, mineral mixtures, fodder seeds, and silage",
       "icon_name": "HeartHandshake",
-      "display_order": 9
+      "display_order": 9,
+      "is_active": true
     },
     {
       "id": "cat-produce",
       "slug": "harvested_produce",
       "name": "Harvested Crops and Farm Produce",
-      "description": "Direct farmer harvested produce",
+      "description": "Direct farm-gate harvest lots: grains, pulses, fruits, and vegetables",
       "icon_name": "Package",
-      "display_order": 10
+      "display_order": 10,
+      "is_active": true
     }
   ],
   "marketplace_products": [
@@ -533,8 +235,8 @@
       "wholesale_price": 1380,
       "retail_price": 1450,
       "image_url": "https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=600&q=80",
-      "created_at": "2026-11-20T05:12:13.750Z",
-      "updated_at": "2026-11-20T05:12:13.750Z"
+      "created_at": "2026-12-07T19:52:33.639Z",
+      "updated_at": "2026-12-07T19:52:33.639Z"
     },
     {
       "id": "prod-vermicompost-bio",
@@ -560,8 +262,8 @@
       "wholesale_price": 310,
       "retail_price": 350,
       "image_url": "https://images.unsplash.com/photo-1615811361523-6bd03d7748e7?auto=format&fit=crop&w=600&q=80",
-      "created_at": "2026-11-20T05:12:13.750Z",
-      "updated_at": "2026-11-20T05:12:13.750Z"
+      "created_at": "2026-12-07T19:52:33.639Z",
+      "updated_at": "2026-12-07T19:52:33.639Z"
     },
     {
       "id": "prod-maize-harvest",
@@ -587,8 +289,8 @@
       "wholesale_price": 2180,
       "retail_price": 2250,
       "image_url": "https://images.unsplash.com/photo-1551754655-cd27e38d2076?auto=format&fit=crop&w=600&q=80",
-      "created_at": "2026-11-20T05:12:13.750Z",
-      "updated_at": "2026-11-20T05:12:13.750Z"
+      "created_at": "2026-12-07T19:52:33.639Z",
+      "updated_at": "2026-12-07T19:52:33.639Z"
     },
     {
       "id": "prod-battery-sprayer",
@@ -614,8 +316,8 @@
       "wholesale_price": 2450,
       "retail_price": 2650,
       "image_url": "https://images.unsplash.com/photo-1589923188900-85dae523342b?auto=format&fit=crop&w=600&q=80",
-      "created_at": "2026-11-20T05:12:13.750Z",
-      "updated_at": "2026-11-20T05:12:13.750Z"
+      "created_at": "2026-12-07T19:52:33.639Z",
+      "updated_at": "2026-12-07T19:52:33.639Z"
     },
     {
       "id": "prod-neem-oil-bio",
@@ -641,8 +343,8 @@
       "wholesale_price": 380,
       "retail_price": 420,
       "image_url": "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&w=600&q=80",
-      "created_at": "2026-11-20T05:12:13.750Z",
-      "updated_at": "2026-11-20T05:12:13.750Z"
+      "created_at": "2026-12-07T19:52:33.639Z",
+      "updated_at": "2026-12-07T19:52:33.639Z"
     },
     {
       "id": "prod-tomato-harvest",
@@ -668,35 +370,8 @@
       "wholesale_price": 580,
       "retail_price": 625,
       "image_url": "https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=600&q=80",
-      "created_at": "2026-11-20T05:12:13.750Z",
-      "updated_at": "2026-11-20T05:12:13.750Z"
-    },
-    {
-      "id": "prod-1795151533895-524",
-      "seller_id": "cfd17857-7bfe-45f9-8f25-92afcbd6d75b",
-      "category_id": "cat-produce",
-      "title": "Fresh Organic Byadgi Red Chilli (Lot 100 kg)",
-      "description": "GI Tagged naturally sun-dried Byadgi chilli with deep red color and mild pungency.",
-      "price": 320,
-      "unit": "kg",
-      "min_order_quantity": 5,
-      "status": "active",
-      "location_district": "Belagavi",
-      "location_state": "Karnataka",
-      "latitude": null,
-      "longitude": null,
-      "contact_number": "+91 99000 47528",
-      "is_harvested_produce": true,
-      "crop_name": "Chilli",
-      "variety": "Byadgi Kaddi",
-      "quality_grade": "Grade A+ (Export)",
-      "harvest_date": null,
-      "moisture_percentage": 10.5,
-      "wholesale_price": 300,
-      "retail_price": 320,
-      "image_url": "https://images.unsplash.com/photo-1588252303782-cb80119abd6d?auto=format&fit=crop&w=600&q=80",
-      "created_at": "2026-11-20T05:12:13.895Z",
-      "updated_at": "2026-11-20T05:12:13.895Z"
+      "created_at": "2026-12-07T19:52:33.639Z",
+      "updated_at": "2026-12-07T19:52:33.639Z"
     }
   ],
   "product_images": [],
@@ -707,7 +382,7 @@
       "stock_quantity": 45,
       "low_stock_threshold": 10,
       "reserved_quantity": 0,
-      "last_restocked_at": "2026-11-20T05:12:13.750Z"
+      "last_restocked_at": "2026-12-07T19:52:33.639Z"
     },
     {
       "id": "inv-2",
@@ -715,7 +390,7 @@
       "stock_quantity": 120,
       "low_stock_threshold": 20,
       "reserved_quantity": 0,
-      "last_restocked_at": "2026-11-20T05:12:13.750Z"
+      "last_restocked_at": "2026-12-07T19:52:33.639Z"
     },
     {
       "id": "inv-3",
@@ -723,7 +398,7 @@
       "stock_quantity": 80,
       "low_stock_threshold": 15,
       "reserved_quantity": 0,
-      "last_restocked_at": "2026-11-20T05:12:13.750Z"
+      "last_restocked_at": "2026-12-07T19:52:33.639Z"
     },
     {
       "id": "inv-4",
@@ -731,7 +406,7 @@
       "stock_quantity": 18,
       "low_stock_threshold": 5,
       "reserved_quantity": 0,
-      "last_restocked_at": "2026-11-20T05:12:13.750Z"
+      "last_restocked_at": "2026-12-07T19:52:33.639Z"
     },
     {
       "id": "inv-5",
@@ -739,7 +414,7 @@
       "stock_quantity": 65,
       "low_stock_threshold": 10,
       "reserved_quantity": 0,
-      "last_restocked_at": "2026-11-20T05:12:13.750Z"
+      "last_restocked_at": "2026-12-07T19:52:33.639Z"
     },
     {
       "id": "inv-6",
@@ -747,267 +422,14 @@
       "stock_quantity": 90,
       "low_stock_threshold": 15,
       "reserved_quantity": 0,
-      "last_restocked_at": "2026-11-20T18:16:21.930Z"
-    },
-    {
-      "id": "2074db15-a490-4e16-95c2-e6dbd15e4ecc",
-      "product_id": "prod-1795151533895-524",
-      "stock_quantity": 90,
-      "low_stock_threshold": 5,
-      "reserved_quantity": 0,
-      "last_restocked_at": "2026-11-20T05:12:13.895Z",
-      "updated_at": "2026-11-20T05:12:13.961Z"
+      "last_restocked_at": "2026-12-07T19:52:33.639Z"
     }
   ],
-  "cart_items": [
-    {
-      "id": "72f9c2e5-1cd6-4c05-99e8-cce02fbc9c1f",
-      "user_id": "836266ec-a454-49aa-9f46-53dd9ee816a8",
-      "product_id": "prod-battery-sprayer",
-      "quantity": 1,
-      "created_at": "2026-11-24T10:30:54.068Z",
-      "updated_at": "2026-11-24T10:30:54.068Z"
-    }
-  ],
-  "delivery_addresses": [
-    {
-      "id": "440a4d98-5e61-4d3f-93a4-e3c4ef66186b",
-      "user_id": "db1756b2-03f0-478d-8983-f692a835fab6",
-      "recipient_name": "Suresh Angadi",
-      "phone_number": "+91 98450 12345",
-      "address_line1": "Plot 12, Tilakwadi 2nd Gate",
-      "address_line2": "",
-      "landmark": "",
-      "village_or_city": "Belagavi",
-      "district": "Belagavi",
-      "state": "Karnataka",
-      "pincode": "590006",
-      "is_default": true,
-      "created_at": "2026-11-20T05:12:13.959Z"
-    },
-    {
-      "id": "66568e72-49ac-4cf2-aa1f-d5b07d5efed2",
-      "user_id": "d21e3bd4-fa29-405f-b2f8-0b67ad101d82",
-      "recipient_name": "Suresh Angadi",
-      "phone_number": "+91 98450 12345",
-      "address_line1": "Plot 12, Tilakwadi 2nd Gate",
-      "address_line2": "",
-      "landmark": "",
-      "village_or_city": "Belagavi",
-      "district": "Belagavi",
-      "state": "Karnataka",
-      "pincode": "590006",
-      "is_default": true,
-      "created_at": "2026-11-20T05:13:56.807Z"
-    },
-    {
-      "id": "e60b7cfe-c2af-4972-9edc-96de8e957f8d",
-      "user_id": "19c15d43-69ad-49b0-ad7e-f5d37235698e",
-      "recipient_name": "Suresh Angadi",
-      "phone_number": "+91 98450 12345",
-      "address_line1": "Plot 12, Tilakwadi 2nd Gate",
-      "address_line2": "",
-      "landmark": "",
-      "village_or_city": "Belagavi",
-      "district": "Belagavi",
-      "state": "Karnataka",
-      "pincode": "590006",
-      "is_default": true,
-      "created_at": "2026-11-20T05:14:56.159Z"
-    },
-    {
-      "id": "67c319e6-0c65-4d7f-87a2-fcb24e83cef1",
-      "user_id": "8b79e791-fb9c-401c-91f2-b697662b8d6e",
-      "recipient_name": "Suresh Angadi",
-      "phone_number": "+91 98450 12345",
-      "address_line1": "Plot 12, Tilakwadi 2nd Gate",
-      "address_line2": "",
-      "landmark": "",
-      "village_or_city": "Belagavi",
-      "district": "Belagavi",
-      "state": "Karnataka",
-      "pincode": "590006",
-      "is_default": true,
-      "created_at": "2026-11-20T15:01:06.172Z"
-    }
-  ],
-  "marketplace_orders": [
-    {
-      "id": "94450f7c-e942-48b0-ae3c-052f5927e972",
-      "order_number": "AGRI-2026-24272",
-      "buyer_id": "db1756b2-03f0-478d-8983-f692a835fab6",
-      "seller_id": "cfd17857-7bfe-45f9-8f25-92afcbd6d75b",
-      "shipping_address_snapshot": {
-        "id": "440a4d98-5e61-4d3f-93a4-e3c4ef66186b",
-        "user_id": "db1756b2-03f0-478d-8983-f692a835fab6",
-        "recipient_name": "Suresh Angadi",
-        "phone_number": "+91 98450 12345",
-        "address_line1": "Plot 12, Tilakwadi 2nd Gate",
-        "address_line2": "",
-        "landmark": "",
-        "village_or_city": "Belagavi",
-        "district": "Belagavi",
-        "state": "Karnataka",
-        "pincode": "590006",
-        "is_default": true,
-        "created_at": "2026-11-20T05:12:13.959Z"
-      },
-      "subtotal": 3200,
-      "delivery_charges": 0,
-      "tax_amount": 0,
-      "total_amount": 3200,
-      "delivery_type": "local_delivery",
-      "order_status": "delivered",
-      "created_at": "2026-11-20T05:12:13.961Z",
-      "updated_at": "2026-11-20T05:12:13.967Z"
-    },
-    {
-      "id": "ec039e2c-3bb7-4d32-9b7b-a9520bba48c7",
-      "order_number": "AGRI-2026-68685",
-      "buyer_id": "d21e3bd4-fa29-405f-b2f8-0b67ad101d82",
-      "seller_id": "a94aba4f-acdf-480f-991e-47c299eec11b",
-      "shipping_address_snapshot": {
-        "id": "66568e72-49ac-4cf2-aa1f-d5b07d5efed2",
-        "user_id": "d21e3bd4-fa29-405f-b2f8-0b67ad101d82",
-        "recipient_name": "Suresh Angadi",
-        "phone_number": "+91 98450 12345",
-        "address_line1": "Plot 12, Tilakwadi 2nd Gate",
-        "address_line2": "",
-        "landmark": "",
-        "village_or_city": "Belagavi",
-        "district": "Belagavi",
-        "state": "Karnataka",
-        "pincode": "590006",
-        "is_default": true,
-        "created_at": "2026-11-20T05:13:56.807Z"
-      },
-      "subtotal": 3200,
-      "delivery_charges": 0,
-      "tax_amount": 0,
-      "total_amount": 3200,
-      "delivery_type": "local_delivery",
-      "order_status": "delivered",
-      "created_at": "2026-11-20T05:13:56.851Z",
-      "updated_at": "2026-11-20T05:13:56.869Z"
-    },
-    {
-      "id": "e086dfdc-4321-4f3a-a375-88fb209177dc",
-      "order_number": "AGRI-2026-59562",
-      "buyer_id": "19c15d43-69ad-49b0-ad7e-f5d37235698e",
-      "seller_id": "251744b9-8f0d-4175-9496-767aae6b51a6",
-      "shipping_address_snapshot": {
-        "id": "e60b7cfe-c2af-4972-9edc-96de8e957f8d",
-        "user_id": "19c15d43-69ad-49b0-ad7e-f5d37235698e",
-        "recipient_name": "Suresh Angadi",
-        "phone_number": "+91 98450 12345",
-        "address_line1": "Plot 12, Tilakwadi 2nd Gate",
-        "address_line2": "",
-        "landmark": "",
-        "village_or_city": "Belagavi",
-        "district": "Belagavi",
-        "state": "Karnataka",
-        "pincode": "590006",
-        "is_default": true,
-        "created_at": "2026-11-20T05:14:56.159Z"
-      },
-      "subtotal": 3200,
-      "delivery_charges": 0,
-      "tax_amount": 0,
-      "total_amount": 3200,
-      "delivery_type": "local_delivery",
-      "order_status": "delivered",
-      "created_at": "2026-11-20T05:14:56.162Z",
-      "updated_at": "2026-11-20T05:14:56.173Z"
-    },
-    {
-      "id": "af599e29-6ea5-4125-a5a3-8870e51e35f4",
-      "order_number": "AGRI-2026-39765",
-      "buyer_id": "8b79e791-fb9c-401c-91f2-b697662b8d6e",
-      "seller_id": "dfca6cef-4175-4f45-a4d8-d5d85108b4d1",
-      "shipping_address_snapshot": {
-        "id": "67c319e6-0c65-4d7f-87a2-fcb24e83cef1",
-        "user_id": "8b79e791-fb9c-401c-91f2-b697662b8d6e",
-        "recipient_name": "Suresh Angadi",
-        "phone_number": "+91 98450 12345",
-        "address_line1": "Plot 12, Tilakwadi 2nd Gate",
-        "address_line2": "",
-        "landmark": "",
-        "village_or_city": "Belagavi",
-        "district": "Belagavi",
-        "state": "Karnataka",
-        "pincode": "590006",
-        "is_default": true,
-        "created_at": "2026-11-20T15:01:06.172Z"
-      },
-      "subtotal": 3200,
-      "delivery_charges": 0,
-      "tax_amount": 0,
-      "total_amount": 3200,
-      "delivery_type": "local_delivery",
-      "order_status": "delivered",
-      "created_at": "2026-11-20T15:01:06.176Z",
-      "updated_at": "2026-11-20T15:01:06.187Z"
-    }
-  ],
-  "marketplace_order_items": [
-    {
-      "id": "4c60e465-0abd-4c9c-9bfe-537c738fea11",
-      "order_id": "94450f7c-e942-48b0-ae3c-052f5927e972",
-      "product_id": "prod-1795151533895-524",
-      "product_title": "Fresh Organic Byadgi Red Chilli (Lot 100 kg)",
-      "unit_price": 320,
-      "quantity": 10,
-      "unit": "kg",
-      "total_price": 3200,
-      "created_at": "2026-11-20T05:12:13.961Z"
-    }
-  ],
-  "marketplace_payments": [
-    {
-      "id": "dfc7f77c-75c3-47f2-96a5-83dfb392185f",
-      "order_id": "94450f7c-e942-48b0-ae3c-052f5927e972",
-      "payment_method": "cod",
-      "gateway_provider": "cod",
-      "amount": 3200,
-      "currency": "INR",
-      "payment_status": "captured",
-      "created_at": "2026-11-20T05:12:13.961Z",
-      "updated_at": "2026-11-20T05:12:13.967Z"
-    },
-    {
-      "id": "78e3a057-c249-45cb-b66c-29d6848907ba",
-      "order_id": "ec039e2c-3bb7-4d32-9b7b-a9520bba48c7",
-      "payment_method": "cod",
-      "gateway_provider": "cod",
-      "amount": 3200,
-      "currency": "INR",
-      "payment_status": "captured",
-      "created_at": "2026-11-20T05:13:56.851Z",
-      "updated_at": "2026-11-20T05:13:56.869Z"
-    },
-    {
-      "id": "38951961-8eac-4d30-a0fc-55821db3ccd3",
-      "order_id": "e086dfdc-4321-4f3a-a375-88fb209177dc",
-      "payment_method": "cod",
-      "gateway_provider": "cod",
-      "amount": 3200,
-      "currency": "INR",
-      "payment_status": "captured",
-      "created_at": "2026-11-20T05:14:56.162Z",
-      "updated_at": "2026-11-20T05:14:56.173Z"
-    },
-    {
-      "id": "ebbf552d-3041-4bd4-a3d9-48f6fd76be73",
-      "order_id": "af599e29-6ea5-4125-a5a3-8870e51e35f4",
-      "payment_method": "cod",
-      "gateway_provider": "cod",
-      "amount": 3200,
-      "currency": "INR",
-      "payment_status": "captured",
-      "created_at": "2026-11-20T15:01:06.176Z",
-      "updated_at": "2026-11-20T15:01:06.187Z"
-    }
-  ],
+  "cart_items": [],
+  "delivery_addresses": [],
+  "marketplace_orders": [],
+  "marketplace_order_items": [],
+  "marketplace_payments": [],
   "marketplace_reviews": [
     {
       "id": "rev-1",
@@ -1030,17 +452,6 @@
       "is_reported": false,
       "is_moderated": false,
       "created_at": "2026-11-07T12:00:00.000Z"
-    },
-    {
-      "id": "c659d076-ca8a-4d60-9586-dfb49923f4c6",
-      "product_id": "prod-1795151533895-524",
-      "buyer_id": "db1756b2-03f0-478d-8983-f692a835fab6",
-      "order_id": "94450f7c-e942-48b0-ae3c-052f5927e972",
-      "rating": 5,
-      "comment": "Exceptional deep red color and perfect moisture content. Highly recommended!",
-      "is_reported": false,
-      "is_moderated": false,
-      "created_at": "2026-11-20T05:12:13.969Z"
     }
   ],
   "marketplace_shops": [
@@ -1219,86 +630,6 @@
         "Grain Trading Bourse",
         "Direct Farmer-Trader Wholesale Auction"
       ]
-    },
-    {
-      "id": "shop-1795151533971",
-      "name": "Bailhongal Taluk Farmers Service Center",
-      "category": "Supplies",
-      "shop_type": "Retail Agri Input Store",
-      "address": "Near Old Bus Stand, Bailhongal",
-      "district": "Belagavi",
-      "state": "Karnataka",
-      "pincode": null,
-      "contact": null,
-      "operating_hours": "Mon - Sat: 09:00 AM - 06:00 PM",
-      "latitude": 15.8123,
-      "longitude": 74.8562,
-      "is_verified": false,
-      "verification_source": "User Suggested - Pending Admin Verification",
-      "inventory_summary": [
-        "Seeds, Fertilizers, Sprayers"
-      ],
-      "created_at": "2026-11-20T05:12:13.971Z"
-    },
-    {
-      "id": "shop-1795151636874",
-      "name": "Bailhongal Taluk Farmers Service Center",
-      "category": "Supplies",
-      "shop_type": "Retail Agri Input Store",
-      "address": "Near Old Bus Stand, Bailhongal",
-      "district": "Belagavi",
-      "state": "Karnataka",
-      "pincode": null,
-      "contact": null,
-      "operating_hours": "Mon - Sat: 09:00 AM - 06:00 PM",
-      "latitude": 15.8123,
-      "longitude": 74.8562,
-      "is_verified": false,
-      "verification_source": "User Suggested - Pending Admin Verification",
-      "inventory_summary": [
-        "Seeds, Fertilizers, Sprayers"
-      ],
-      "created_at": "2026-11-20T05:13:56.874Z"
-    },
-    {
-      "id": "shop-1795151696176",
-      "name": "Bailhongal Taluk Farmers Service Center",
-      "category": "Supplies",
-      "shop_type": "Retail Agri Input Store",
-      "address": "Near Old Bus Stand, Bailhongal",
-      "district": "Belagavi",
-      "state": "Karnataka",
-      "pincode": null,
-      "contact": null,
-      "operating_hours": "Mon - Sat: 09:00 AM - 06:00 PM",
-      "latitude": 15.8123,
-      "longitude": 74.8562,
-      "is_verified": false,
-      "verification_source": "User Suggested - Pending Admin Verification",
-      "inventory_summary": [
-        "Seeds, Fertilizers, Sprayers"
-      ],
-      "created_at": "2026-11-20T05:14:56.176Z"
-    },
-    {
-      "id": "shop-1795186866192",
-      "name": "Bailhongal Taluk Farmers Service Center",
-      "category": "Supplies",
-      "shop_type": "Retail Agri Input Store",
-      "address": "Near Old Bus Stand, Bailhongal",
-      "district": "Belagavi",
-      "state": "Karnataka",
-      "pincode": null,
-      "contact": null,
-      "operating_hours": "Mon - Sat: 09:00 AM - 06:00 PM",
-      "latitude": 15.8123,
-      "longitude": 74.8562,
-      "is_verified": false,
-      "verification_source": "User Suggested - Pending Admin Verification",
-      "inventory_summary": [
-        "Seeds, Fertilizers, Sprayers"
-      ],
-      "created_at": "2026-11-20T15:01:06.192Z"
     }
   ],
   "crop_buyers": [
@@ -1983,35 +1314,6 @@
   ],
   "farmer_selling_enquiries": [
     {
-      "id": "enq-1795543772173",
-      "farmer_id": "farmer-guest",
-      "farmer_name": "Suresh Gowda",
-      "farmer_phone": "+91 98450 12345",
-      "farmer_email": null,
-      "buyer_id": "buyer-apmc-belagavi",
-      "buyer_name": "Belagavi Main APMC Licensed Commission House",
-      "offer_id": null,
-      "crop_name": "Tomato",
-      "category": "Vegetables",
-      "quantity": 200,
-      "unit": "kg",
-      "quality_grade": "Grade A",
-      "offered_price_per_unit": 21,
-      "expected_price_per_unit": 21.5,
-      "estimated_distance_km": 7.8,
-      "estimated_transport_cost": 213.6,
-      "estimated_other_expenses": 30,
-      "estimated_gross_revenue": 4200,
-      "estimated_net_profit": 3956.4,
-      "preferred_sale_date": "2026-11-28",
-      "delivery_mode": "farmer_delivery",
-      "farmer_notes": "Crate packed Grade A field tomatoes ready for morning dispatch.",
-      "status": "accepted",
-      "created_at": "2026-11-24T18:09:32.173Z",
-      "updated_at": "2026-11-24T18:09:32.183Z",
-      "buyer_response_notes": "Weighing slot confirmed for 8 AM."
-    },
-    {
       "id": "enq-demo-1001",
       "farmer_id": "farmer-patil-seed-id",
       "farmer_name": "Basavaraj Patil",
@@ -2043,9 +1345,359 @@
   "password_reset_tokens": [],
   "farms": [],
   "farm_plots": [],
-  "face_enrollments": [],
-  "face_verification_sessions": [],
-  "face_auth_audit_logs": [],
-  "consumed_face_token_jtis": [],
-  "farmer_fields": []
+  "face_enrollments": [
+    {
+      "id": "751cca41-af18-4e48-a22b-73100e00b23f",
+      "farmer_id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "encrypted_template": "{\"v\":1,\"alg\":\"aes-256-gcm\",\"iv\":\"5DXWTOD86KvhKUha\",\"tag\":\"dQr3/AGTrRgdfdU1LvUmhQ==\",\"data\":\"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\"}",
+      "model_version": "vladmandic-face-api-resnet34-128d",
+      "enrollment_status": "active",
+      "quality_score": 0.839,
+      "created_at": "2026-12-07T20:49:45.390Z",
+      "updated_at": "2026-12-07T20:49:45.390Z"
+    }
+  ],
+  "face_verification_sessions": [
+    {
+      "id": "9609e1ea-ad08-44c6-be09-7d5475516895",
+      "farmer_id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "challenge_type": "look_left",
+      "challenge_nonce": "7cf97754864c21fa6028b11fd2f3a38ce9559d5c8ebc2e27",
+      "challenge_status": "consumed",
+      "expires_at": "2026-12-07T20:51:35.838Z",
+      "consumed_at": "2026-12-07T20:49:45.386Z",
+      "created_at": "2026-12-07T20:49:35.839Z"
+    },
+    {
+      "id": "00783e21-ec4b-49c7-a0b7-6eefced763cc",
+      "farmer_id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "challenge_type": "look_right",
+      "challenge_nonce": "17cc2ebdf93af218fb76a8542f516f8a17bc1c0deb223306",
+      "challenge_status": "consumed",
+      "expires_at": "2026-12-07T20:59:01.516Z",
+      "consumed_at": "2026-12-07T20:57:08.209Z",
+      "created_at": "2026-12-07T20:57:01.517Z"
+    },
+    {
+      "id": "73595bad-c4c2-4812-8996-703428a142b4",
+      "farmer_id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "challenge_type": "look_left",
+      "challenge_nonce": "05cf9848d8bb1d2bd24fec37f4641c9926c5adb7bd34c4f2",
+      "challenge_status": "consumed",
+      "expires_at": "2026-12-08T07:21:41.847Z",
+      "consumed_at": "2026-12-08T07:19:52.511Z",
+      "created_at": "2026-12-08T07:19:41.848Z"
+    },
+    {
+      "id": "ee0e7cc2-953e-4883-b44d-7c8815e63cf8",
+      "farmer_id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "challenge_type": "look_right",
+      "challenge_nonce": "8a93f82109288354b757f0f7881eb06931f1ca0bca2b0067",
+      "challenge_status": "consumed",
+      "expires_at": "2026-12-08T07:28:39.281Z",
+      "consumed_at": "2026-12-08T07:26:45.047Z",
+      "created_at": "2026-12-08T07:26:39.281Z"
+    },
+    {
+      "id": "cc1848ed-208a-4923-9ff6-c9546e11fe7e",
+      "farmer_id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "challenge_type": "look_right",
+      "challenge_nonce": "298e6f77fa155c4f1b38405684f08b50a0e12c20285b793d",
+      "challenge_status": "consumed",
+      "expires_at": "2026-12-08T09:47:02.237Z",
+      "consumed_at": "2026-12-08T09:45:12.989Z",
+      "created_at": "2026-12-08T09:45:02.237Z"
+    },
+    {
+      "id": "dc15e442-fe31-4b47-9e2b-c8b7b2a68546",
+      "farmer_id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "challenge_type": "look_left",
+      "challenge_nonce": "3da17db093bab7524cd9e24e132833780936eeed58366142",
+      "challenge_status": "consumed",
+      "expires_at": "2026-12-08T10:00:40.408Z",
+      "consumed_at": "2026-12-08T09:58:48.223Z",
+      "created_at": "2026-12-08T09:58:40.409Z"
+    },
+    {
+      "id": "6e02c8f7-6816-4c34-bcbe-4fcb85983f04",
+      "farmer_id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "challenge_type": "look_right",
+      "challenge_nonce": "a073d715b2cf4fb780697cf143b768f0f65122156412851f",
+      "challenge_status": "consumed",
+      "expires_at": "2026-12-08T10:48:56.979Z",
+      "consumed_at": "2026-12-08T10:47:01.665Z",
+      "created_at": "2026-12-08T10:46:56.979Z"
+    },
+    {
+      "id": "d507c3e9-74f0-4dd3-9bb4-d71dd6a316f8",
+      "farmer_id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "challenge_type": "look_right",
+      "challenge_nonce": "7e09d6674dab6dc9083108c73a16fc90746cd8d4762ae190",
+      "challenge_status": "consumed",
+      "expires_at": "2026-12-08T10:50:41.627Z",
+      "consumed_at": "2026-12-08T10:48:49.789Z",
+      "created_at": "2026-12-08T10:48:41.627Z"
+    }
+  ],
+  "face_auth_audit_logs": [
+    {
+      "id": "2382c03a-6a98-4fb7-b167-251679de22a9",
+      "farmer_id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "event_type": "challenge_issued",
+      "result": "success",
+      "metadata": {
+        "challengeId": "9609e1ea-ad08-44c6-be09-7d5475516895",
+        "challengeType": "look_left"
+      },
+      "created_at": "2026-12-07T20:49:35.840Z"
+    },
+    {
+      "id": "feb41d67-5ebb-41b3-843a-e82a8cd8b64d",
+      "farmer_id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "event_type": "enroll_success",
+      "result": "success",
+      "metadata": {
+        "modelVersion": "vladmandic-face-api-resnet34-128d",
+        "yawDelta": 0.0928
+      },
+      "created_at": "2026-12-07T20:49:45.912Z"
+    },
+    {
+      "id": "44cebc75-0ed9-49d0-8c6a-004bc757c392",
+      "farmer_id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "event_type": "challenge_issued",
+      "result": "success",
+      "metadata": {
+        "challengeId": "00783e21-ec4b-49c7-a0b7-6eefced763cc",
+        "challengeType": "look_right"
+      },
+      "created_at": "2026-12-07T20:57:01.521Z"
+    },
+    {
+      "id": "ec72ff30-a6ab-45a2-9e82-eb1dcf66bb9f",
+      "farmer_id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "event_type": "verify_success",
+      "result": "success",
+      "metadata": {
+        "distance": 0.2862,
+        "threshold": 0.45,
+        "yawDelta": -0.1445
+      },
+      "created_at": "2026-12-07T20:57:08.213Z"
+    },
+    {
+      "id": "696b2750-ad2e-46ba-bb13-61c16d1ca41e",
+      "farmer_id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "event_type": "token_consumed",
+      "result": "success",
+      "metadata": {
+        "jti": "6f5bb8ef-632e-4a90-b518-5a4c9a6ae6fb"
+      },
+      "created_at": "2026-12-07T20:57:08.864Z"
+    },
+    {
+      "id": "873831ff-fe9d-42a3-a67e-0886a689e3ec",
+      "farmer_id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "event_type": "challenge_issued",
+      "result": "success",
+      "metadata": {
+        "challengeId": "73595bad-c4c2-4812-8996-703428a142b4",
+        "challengeType": "look_left"
+      },
+      "created_at": "2026-12-08T07:19:41.850Z"
+    },
+    {
+      "id": "d85efafb-f15b-4130-8891-ba3d8b3915df",
+      "farmer_id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "event_type": "verify_success",
+      "result": "success",
+      "metadata": {
+        "distance": 0.3592,
+        "threshold": 0.45,
+        "yawDelta": 0.0824
+      },
+      "created_at": "2026-12-08T07:19:52.515Z"
+    },
+    {
+      "id": "6da992c3-49c7-4a96-a9f4-3fae3906ec94",
+      "farmer_id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "event_type": "token_consumed",
+      "result": "success",
+      "metadata": {
+        "jti": "5ead867a-1c9b-436d-890d-9e57b961066b"
+      },
+      "created_at": "2026-12-08T07:19:53.644Z"
+    },
+    {
+      "id": "b6b36cd1-7ac2-467e-93e1-e37b72f30d93",
+      "farmer_id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "event_type": "challenge_issued",
+      "result": "success",
+      "metadata": {
+        "challengeId": "ee0e7cc2-953e-4883-b44d-7c8815e63cf8",
+        "challengeType": "look_right"
+      },
+      "created_at": "2026-12-08T07:26:39.283Z"
+    },
+    {
+      "id": "5b04ee9d-626e-40d0-b9c8-843aeb4c809d",
+      "farmer_id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "event_type": "verify_success",
+      "result": "success",
+      "metadata": {
+        "distance": 0.3396,
+        "threshold": 0.45,
+        "yawDelta": -0.1259
+      },
+      "created_at": "2026-12-08T07:26:45.050Z"
+    },
+    {
+      "id": "60d151dd-bb1d-4a34-8663-d283d7a6a57a",
+      "farmer_id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "event_type": "token_consumed",
+      "result": "success",
+      "metadata": {
+        "jti": "a33042ff-d728-4908-97e0-1fb2f7144e94"
+      },
+      "created_at": "2026-12-08T07:26:46.388Z"
+    },
+    {
+      "id": "5acf4397-a08b-43b9-8129-5b2b8a45d7ee",
+      "farmer_id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "event_type": "challenge_issued",
+      "result": "success",
+      "metadata": {
+        "challengeId": "cc1848ed-208a-4923-9ff6-c9546e11fe7e",
+        "challengeType": "look_right"
+      },
+      "created_at": "2026-12-08T09:45:02.349Z"
+    },
+    {
+      "id": "1f3202e0-14e5-4035-98ea-0dfea6f52faa",
+      "farmer_id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "event_type": "verify_success",
+      "result": "success",
+      "metadata": {
+        "distance": 0.2617,
+        "threshold": 0.45,
+        "yawDelta": -0.1994
+      },
+      "created_at": "2026-12-08T09:45:12.990Z"
+    },
+    {
+      "id": "b8f32c11-01b4-4498-8214-698dbd343596",
+      "farmer_id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "event_type": "token_consumed",
+      "result": "success",
+      "metadata": {
+        "jti": "1ceee771-4655-4368-b3ad-9cc71569e623"
+      },
+      "created_at": "2026-12-08T09:45:14.393Z"
+    },
+    {
+      "id": "e5e79892-b574-4325-a111-3c284e763960",
+      "farmer_id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "event_type": "challenge_issued",
+      "result": "success",
+      "metadata": {
+        "challengeId": "dc15e442-fe31-4b47-9e2b-c8b7b2a68546",
+        "challengeType": "look_left"
+      },
+      "created_at": "2026-12-08T09:58:40.412Z"
+    },
+    {
+      "id": "4b8aa8dd-d054-42c3-b15d-0bdd8961860a",
+      "farmer_id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "event_type": "verify_success",
+      "result": "success",
+      "metadata": {
+        "distance": 0.2919,
+        "threshold": 0.45,
+        "yawDelta": 0.4253
+      },
+      "created_at": "2026-12-08T09:58:48.227Z"
+    },
+    {
+      "id": "75868e94-d722-4c0d-b4a1-9224ff99df2b",
+      "farmer_id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "event_type": "token_consumed",
+      "result": "success",
+      "metadata": {
+        "jti": "a0d3f2a3-9920-41c2-b42b-36c381d908a5"
+      },
+      "created_at": "2026-12-08T09:58:49.161Z"
+    },
+    {
+      "id": "0ce8b931-005c-46d5-8d49-a1ece3768e25",
+      "farmer_id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "event_type": "challenge_issued",
+      "result": "success",
+      "metadata": {
+        "challengeId": "6e02c8f7-6816-4c34-bcbe-4fcb85983f04",
+        "challengeType": "look_right"
+      },
+      "created_at": "2026-12-08T10:46:56.982Z"
+    },
+    {
+      "id": "96bd6854-06b2-4816-b767-5adb8e724617",
+      "farmer_id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "event_type": "verify_success",
+      "result": "success",
+      "metadata": {
+        "distance": 0.3177,
+        "threshold": 0.45,
+        "yawDelta": -0.0857
+      },
+      "created_at": "2026-12-08T10:47:01.669Z"
+    },
+    {
+      "id": "e9a4de91-a5ec-428f-a9d7-840bf323899d",
+      "farmer_id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "event_type": "token_consumed",
+      "result": "success",
+      "metadata": {
+        "jti": "687a73d3-b523-47d4-b16d-f788c10f1997"
+      },
+      "created_at": "2026-12-08T10:47:02.341Z"
+    },
+    {
+      "id": "3be4a99b-9c0d-417e-b103-36aa3ec5e537",
+      "farmer_id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "event_type": "challenge_issued",
+      "result": "success",
+      "metadata": {
+        "challengeId": "d507c3e9-74f0-4dd3-9bb4-d71dd6a316f8",
+        "challengeType": "look_right"
+      },
+      "created_at": "2026-12-08T10:48:41.630Z"
+    },
+    {
+      "id": "aae7b654-715a-46f0-8957-78a385efbd1a",
+      "farmer_id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "event_type": "verify_success",
+      "result": "success",
+      "metadata": {
+        "distance": 0.4073,
+        "threshold": 0.45,
+        "yawDelta": -0.2341
+      },
+      "created_at": "2026-12-08T10:48:49.791Z"
+    },
+    {
+      "id": "34030e26-3da1-4ff8-a488-8332f20fff97",
+      "farmer_id": "7833c634-2145-4798-a055-3f060f1abaf6",
+      "event_type": "token_consumed",
+      "result": "success",
+      "metadata": {
+        "jti": "b1305cc3-ae03-4626-8f42-acb2b21aed5a"
+      },
+      "created_at": "2026-12-08T10:48:58.560Z"
+    }
+  ],
+  "consumed_face_token_jtis": [
+    {
+      "jti": "b1305cc3-ae03-4626-8f42-acb2b21aed5a",
+      "expMs": 1796727019000
+    }
+  ]
 }

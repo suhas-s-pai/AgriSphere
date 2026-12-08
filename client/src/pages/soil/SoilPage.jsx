@@ -61,7 +61,7 @@ const nutrientsData = [
 ];
 
 const SoilPage = () => {
-  const { city, district, state, formattedName, isGlobal } = useLocationContext();
+  const { activeField, city, district, state, formattedName, isGlobal } = useLocationContext();
 
   // Soil Test Values State
   const [targetCrop, setTargetCrop] = useState('maize');
@@ -74,9 +74,9 @@ const SoilPage = () => {
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Load previously saved soil report if available
+  // Load previously saved soil report strictly scoped to activeField.id
   useEffect(() => {
-    const existing = loadSoilReport();
+    const existing = loadSoilReport(activeField?.id);
     if (existing) {
       if (existing.ph) setPhInput(existing.ph);
       if (existing.n) setNInput(existing.n);
@@ -85,8 +85,21 @@ const SoilPage = () => {
       if (existing.oc) setOcInput(existing.oc);
       if (existing.cropKey) setTargetCrop(existing.cropKey);
       if (existing.areaAcres) setAreaAcres(existing.areaAcres);
+      return;
     }
-  }, []);
+
+    // No saved soil test for this field yet: initialize crop & area from activeField
+    if (activeField?.area_acres != null) {
+      setAreaAcres(Number(activeField.area_acres));
+    }
+    if (activeField?.crop_name) {
+      const fieldCropLower = activeField.crop_name.toLowerCase();
+      const matchedKey = Object.keys(CROP_NPK_REQUIREMENTS).find(
+        (k) => fieldCropLower.includes(k) || CROP_NPK_REQUIREMENTS[k].name.toLowerCase().includes(fieldCropLower)
+      );
+      if (matchedKey) setTargetCrop(matchedKey);
+    }
+  }, [activeField?.id, activeField?.area_acres, activeField?.crop_name]);
 
   // Crop- and soil-test-responsive nutrient estimate
   const calculation = useMemo(() => {
@@ -101,16 +114,19 @@ const SoilPage = () => {
   }, [targetCrop, nInput, pInput, kInput, phInput, areaAcres]);
 
   const handleSaveReport = () => {
-    const success = saveSoilReport({
-      cropKey: targetCrop,
-      areaAcres,
-      ph: phInput,
-      n: nInput,
-      p: pInput,
-      k: kInput,
-      oc: ocInput,
-      district: district || city || 'Regional',
-    });
+    const success = saveSoilReport(
+      {
+        cropKey: targetCrop,
+        areaAcres,
+        ph: phInput,
+        n: nInput,
+        p: pInput,
+        k: kInput,
+        oc: ocInput,
+        district: district || city || 'Regional',
+      },
+      activeField?.id
+    );
     if (success) {
       setSavedSuccess(true);
       setTimeout(() => setSavedSuccess(false), 3000);

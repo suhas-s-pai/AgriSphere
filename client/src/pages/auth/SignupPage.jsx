@@ -26,7 +26,7 @@ import {
 const SignupPage = () => {
   const navigate = useNavigate();
   const { register, isAuthenticated, user } = useAuth();
-  const { location, hasCoordinates } = useLocationContext();
+  const { state: ctxState, district: ctxDistrict } = useLocationContext();
 
   // Form Fields
   const [formData, setFormData] = useState({
@@ -50,19 +50,19 @@ const SignupPage = () => {
 
   // Sync state & district from LocationContext if available
   useEffect(() => {
-    if (location?.state && INDIAN_STATES.includes(location.state)) {
+    if (ctxState && INDIAN_STATES.includes(ctxState)) {
       setFormData((prev) => ({
         ...prev,
-        state: location.state,
-        district: location.district || prev.district,
+        state: ctxState,
+        district: ctxDistrict || prev.district,
       }));
-    } else if (location?.district) {
+    } else if (ctxDistrict) {
       setFormData((prev) => ({
         ...prev,
-        district: location.district,
+        district: ctxDistrict,
       }));
     }
-  }, [location]);
+  }, [ctxState, ctxDistrict]);
 
   // If already logged in, redirect
   useEffect(() => {

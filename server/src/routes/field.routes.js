@@ -25,11 +25,14 @@ async function ensureFarmerRoleForFieldOwner(user, accessToken = null) {
 
   const dbClient = getSupabaseClientForRequest(accessToken);
   if (dbClient && UUID_REGEX.test(String(user.id || ''))) {
-    await dbClient
-      .from('profiles')
-      .update({ role: 'farmer', updated_at: now })
-      .eq('id', user.id)
-      .catch(() => {});
+    try {
+      await dbClient
+        .from('profiles')
+        .update({ role: 'farmer', updated_at: now })
+        .eq('id', user.id);
+    } catch {
+      // non-critical profile role sync fallback
+    }
   }
   return user;
 }
@@ -94,7 +97,10 @@ router.post('/', async (req, res) => {
       });
     }
 
-    const field = await createFieldForFarmer(req.user.id, parsed.data, req.supabaseAccessToken);
+    const field = await createFieldForFarmer(req.user.id, parsed.data, req.supabaseAccessToken, {
+      ...req.user,
+      supabaseAuthUid: req.supabaseAuthUid || null,
+    });
     await ensureFarmerRoleForFieldOwner(req.user, req.supabaseAccessToken);
     const fields = await listFieldsForFarmer(req.user.id, req.supabaseAccessToken);
     const activeField = fields.find((f) => f.is_active) || field;
@@ -110,10 +116,11 @@ router.post('/', async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('[CREATE FIELD ERROR]', error);
-    return res.status(500).json({
+    console.error('[CREATE FIELD ERROR]', error?.code || '', error?.message || error);
+    return res.status(error?.statusCode || 500).json({
       status: 'error',
-      message: 'Failed to register agricultural field.',
+      code: error?.code || 'CREATE_FIELD_ERROR',
+      message: error?.message || 'Failed to register agricultural field.',
     });
   }
 });

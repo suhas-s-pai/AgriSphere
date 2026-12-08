@@ -267,9 +267,13 @@ router.post('/enroll', biometricLimiter, requireFaceConfig, async (req, res) => 
       allowOverwrite: Boolean(reenroll),
     });
 
-    const updatedUser = await markProfileCompletedAndEnrolled(req.user.id, {
-      fullName: fullName || req.user.full_name,
-    });
+    const updatedUser = await markProfileCompletedAndEnrolled(
+      req.user.id,
+      {
+        fullName: fullName || req.user.full_name,
+      },
+      req.supabaseAccessToken
+    );
 
     const { sessionToken, expiresAt: sessionExpiresAt } = issueFaceSessionToken({
       farmerId: req.user.id,

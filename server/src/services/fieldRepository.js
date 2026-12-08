@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { getSupabaseClientForRequest } from '../config/supabase.js';
+import { ensureSupabaseProfileExists } from '../middleware/auth.js';
 import marketplaceStore from '../db/marketplaceStore.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -15,12 +16,31 @@ function ensureStoreFields() {
   }
 }
 
+function isNetworkConnectivityError(err) {
+  const msg = String(err?.message || err || '').toLowerCase();
+  return (
+    msg.includes('fetch failed') ||
+    msg.includes('econnrefused') ||
+    msg.includes('enotfound') ||
+    msg.includes('etimedout') ||
+    msg.includes('network')
+  );
+}
+
 async function trySupabase(fn) {
   try {
     return await fn();
   } catch (err) {
-    console.warn('[FIELD SUPABASE FALLBACK]', err?.message || err);
-    return null;
+    if (isNetworkConnectivityError(err)) {
+      console.warn('[FIELD SUPABASE FALLBACK]', err?.message || err);
+      return null;
+    }
+    // Surface real PostgreSQL / RLS / schema errors instead of pretending fields = []
+    console.error('[FIELD SUPABASE ERROR]', err?.code || '', err?.message || err);
+    const dbErr = new Error(err?.message || 'Database error while accessing agricultural fields.');
+    dbErr.statusCode = err?.code === '42501' ? 403 : 500;
+    dbErr.code = err?.code || 'SUPABASE_FIELD_ERROR';
+    throw dbErr;
   }
 }
 
@@ -91,13 +111,38 @@ export async function getFieldByIdForFarmer(fieldId, farmerId, accessToken = nul
   return normalizeFieldRow(field);
 }
 
-export async function createFieldForFarmer(farmerId, payload, accessToken = null) {
+export async function createFieldForFarmer(farmerId, payload, accessToken = null, userContext = null) {
   const now = new Date().toISOString();
   const shouldBeActive = Boolean(payload.isActive);
+
+  if (userContext?.supabaseAuthUid && String(farmerId) !== String(userContext.supabaseAuthUid)) {
+    const err = new Error('Authenticated farmer profile UUID does not match Supabase Auth user ID.');
+    err.statusCode = 403;
+    err.code = 'FARMER_ID_MISMATCH';
+    throw err;
+  }
 
   const dbClient = getDbClient(farmerId, accessToken);
   if (dbClient) {
     const sbCreated = await trySupabase(async () => {
+      // Guarantee public.profiles row exists for farmerId before inserting into farmer_fields
+      await ensureSupabaseProfileExists(
+        {
+          id: farmerId,
+          full_name: userContext?.full_name || null,
+          email: userContext?.email || null,
+          avatar_url: userContext?.avatar_url || null,
+          role: userContext?.role || 'farmer',
+          profile_completed: Boolean(userContext?.profile_completed),
+          face_enrolled: Boolean(userContext?.face_enrolled),
+          onboarding_completed: Boolean(userContext?.onboarding_completed),
+          district: userContext?.district || null,
+          state: userContext?.state || null,
+          pincode: userContext?.pincode || null,
+        },
+        accessToken
+      );
+
       if (shouldBeActive) {
         await dbClient
           .from('farmer_fields')

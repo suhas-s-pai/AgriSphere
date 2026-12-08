@@ -10,17 +10,25 @@ const router = Router();
  */
 router.get('/', optionalAuth, (req, res) => {
   try {
-    const { category, district, userLat, userLng, maxDistanceKm } = req.query;
+    const { category, district, userLat, userLng, maxDistanceKm, nationwide } = req.query;
 
-    const lat = userLat ? Number(userLat) : null;
-    const lng = userLng ? Number(userLng) : null;
+    const lat = userLat != null && userLat !== '' && !Number.isNaN(Number(userLat)) ? Number(userLat) : null;
+    const lng = userLng != null && userLng !== '' && !Number.isNaN(Number(userLng)) ? Number(userLng) : null;
+    const isNationwide = nationwide === 'true' || maxDistanceKm === 'all';
+    const effectiveMaxDistanceKm = isNationwide
+      ? null
+      : maxDistanceKm != null && maxDistanceKm !== '' && !Number.isNaN(Number(maxDistanceKm))
+      ? Number(maxDistanceKm)
+      : lat != null && lng != null
+      ? 30
+      : null;
 
     const shops = marketplaceStore.listShops({
       category,
       district,
       userLat: lat,
       userLng: lng,
-      maxDistanceKm,
+      maxDistanceKm: effectiveMaxDistanceKm,
     });
 
     return res.status(200).json({

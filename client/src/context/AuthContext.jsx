@@ -45,11 +45,15 @@ export const AuthProvider = ({ children }) => {
   const [faceVerifiedForSession, setFaceVerifiedForSession] = useState(false);
   const [isInitializing, setIsInitializing] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [authError, setAuthError] = useState('');
   const [authModalState, setAuthModalState] = useState({
     isOpen: false,
     initialRole: 'farmer',
   });
   const inFlightSyncRef = useRef({ token: null, promise: null });
+  const lastSuccessSyncRef = useRef({ token: null, result: null, at: 0 });
+
+  const clearAuthError = useCallback(() => setAuthError(''), []);
 
   const persistSessionData = useCallback((accessToken, nextUser, nextSeller, meta = {}) => {
     const onboardingFlag = typeof meta === 'boolean' ? meta : Boolean(meta?.needsOnboarding);
@@ -82,6 +86,7 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const clearLocalSession = useCallback(() => {
+    lastSuccessSyncRef.current = { token: null, result: null, at: 0 };
     setProfileCompleted(false);
     setFaceEnrolled(false);
     setFieldCount(0);
@@ -111,6 +116,14 @@ export const AuthProvider = ({ children }) => {
       }
 
       if (
+        lastSuccessSyncRef.current.token === accessToken &&
+        lastSuccessSyncRef.current.result &&
+        Date.now() - lastSuccessSyncRef.current.at < 5000
+      ) {
+        return lastSuccessSyncRef.current.result;
+      }
+
+      if (
         inFlightSyncRef.current.token === accessToken &&
         inFlightSyncRef.current.promise
       ) {
@@ -137,8 +150,9 @@ export const AuthProvider = ({ children }) => {
               faceVerifiedForSession: Boolean(payload.faceVerifiedForSession),
             }
           );
+          setAuthError('');
 
-          return {
+          const successResult = {
             success: true,
             user: payload.user,
             sellerProfile: payload.sellerProfile || null,
@@ -149,14 +163,36 @@ export const AuthProvider = ({ children }) => {
             fieldCount: Number(payload.fieldCount || 0),
             faceVerifiedForSession: Boolean(payload.faceVerifiedForSession),
           };
+          lastSuccessSyncRef.current = {
+            token: accessToken,
+            result: successResult,
+            at: Date.now(),
+          };
+          return successResult;
         } catch (error) {
-          const msg =
+          let msg =
             error?.response?.data?.message ||
-            'Unable to verify your Google account with AgriSphere.';
+            error?.response?.data?.error?.message;
+          let code =
+            error?.response?.data?.code ||
+            error?.response?.data?.error?.code ||
+            'GOOGLE_SESSION_SYNC_FAILED';
+          if (!msg) {
+            if (error?.code === 'ECONNABORTED') {
+              code = 'BACKEND_TIMEOUT';
+              msg = 'AgriSphere backend verification timed out. Please ensure the backend server is running and try again.';
+            } else if (!error?.response) {
+              code = 'BACKEND_UNREACHABLE';
+              msg = 'Cannot connect to the AgriSphere backend server. Please make sure the backend server is running on port 5000 and try again.';
+            } else {
+              msg = `AgriSphere backend verification failed (HTTP ${error.response.status}). Please check the backend server logs and try again.`;
+            }
+          }
+          setAuthError(msg);
           clearLocalSession();
           return {
             success: false,
-            code: error?.response?.data?.code || 'GOOGLE_SESSION_SYNC_FAILED',
+            code,
             message: msg,
           };
         } finally {
@@ -178,6 +214,11 @@ export const AuthProvider = ({ children }) => {
 
     const bootstrapSession = async () => {
       try {
+        if (window.location.pathname === '/auth/callback') {
+          if (mounted) setIsInitializing(false);
+          return;
+        }
+
         if (supabase) {
           const { data, error } = await supabase.auth.getSession();
           if (!error && data?.session?.access_token) {
@@ -226,7 +267,11 @@ export const AuthProvider = ({ children }) => {
           clearLocalSession();
           return;
         }
-        if ((event === 'TOKEN_REFRESHED' || event === 'SIGNED_IN') && session?.access_token) {
+        if (
+          (event === 'TOKEN_REFRESHED' ||
+            (event === 'SIGNED_IN' && window.location.pathname !== '/auth/callback')) &&
+          session?.access_token
+        ) {
           await syncGoogleSessionWithBackend(session.access_token);
         }
       });
@@ -241,13 +286,16 @@ export const AuthProvider = ({ children }) => {
 
   const signInWithGoogle = async ({ redirectToPath = '/dashboard', preferredRole = null } = {}) => {
     if (!isSupabaseAuthConfigured || !supabase) {
+      const msg =
+        'Google Sign-In is not configured yet. Please set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your client environment.';
+      setAuthError(msg);
       return {
         success: false,
-        message:
-          'Google Sign-In is not configured yet. Please set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your client environment.',
+        message: msg,
       };
     }
 
+    setAuthError('');
     setLoading(true);
     try {
       try {
@@ -320,6 +368,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = async () => {
+    setAuthError('');
     setLoading(true);
     try {
       if (supabase) {
@@ -493,6 +542,8 @@ export const AuthProvider = ({ children }) => {
     isSupabaseAuthConfigured,
     role: user?.role || 'guest',
     loading,
+    authError,
+    clearAuthError,
     authModalState,
     openAuthModal,
     closeAuthModal,

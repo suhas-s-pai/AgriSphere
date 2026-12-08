@@ -8,7 +8,12 @@
 import axios from 'axios';
 import { diseasesAndPestsData } from '../data/diseasesData.js';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api/v1';
+const envApiBase = (import.meta.env.VITE_API_BASE_URL || '').trim();
+const API_BASE_URL =
+  import.meta.env.DEV &&
+  (!envApiBase || /^https?:\/\/(localhost|127\.0\.0\.1):5000\/api\/v1\/?$/i.test(envApiBase))
+    ? '/api/v1'
+    : envApiBase || 'http://localhost:5000/api/v1';
 
 // Export full unified catalog under legacy name for backwards compatibility
 export const VERIFIED_PATHOLOGY_CATALOG = diseasesAndPestsData;

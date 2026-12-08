@@ -1,7 +1,12 @@
 import axios from 'axios';
 import { supabase } from '../lib/supabase.js';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api/v1';
+const envApiBase = (import.meta.env.VITE_API_BASE_URL || '').trim();
+const API_BASE_URL =
+  import.meta.env.DEV &&
+  (!envApiBase || /^https?:\/\/(localhost|127\.0\.0\.1):5000\/api\/v1\/?$/i.test(envApiBase))
+    ? '/api/v1'
+    : envApiBase || 'http://localhost:5000/api/v1';
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -70,7 +75,10 @@ export const authApi = {
     apiClient.post(
       '/auth/google/session',
       {},
-      accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : undefined
+      {
+        timeout: 20000,
+        ...(accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}),
+      }
     ),
   completeOnboarding: (data) => apiClient.post('/auth/onboarding', data),
   logout: () => apiClient.post('/auth/logout'),

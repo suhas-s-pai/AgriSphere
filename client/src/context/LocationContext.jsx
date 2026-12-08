@@ -38,13 +38,15 @@ export const LocationProvider = ({ children }) => {
   const [fields, setFields] = useState([]);
   const [activeField, setActiveField] = useState(null);
   const [fieldsLoading, setFieldsLoading] = useState(false);
+  const [fieldsInitialized, setFieldsInitialized] = useState(false);
   const [fieldsError, setFieldsError] = useState(null);
 
   const [weatherData, setWeatherData] = useState(null);
   const [isWeatherLoading, setIsWeatherLoading] = useState(false);
   const [weatherError, setWeatherError] = useState(null);
 
-  // Optional transient GPS helper state (ONLY when explicitly requested by farmer in field picker)
+  // Optional transient GPS helper state (shared across Field Registration, Farm & Maps)
+  const [gpsLocation, setGpsLocation] = useState(null);
   const [gpsStatus, setGpsStatus] = useState({
     loading: false,
     error: null,
@@ -52,30 +54,36 @@ export const LocationProvider = ({ children }) => {
   });
 
   const isMountedRef = useRef(true);
+  const weatherRequestIdRef = useRef(0);
+  const weatherAbortRef = useRef(null);
+  const weatherCacheRef = useRef(new Map());
+  const gpsPromiseRef = useRef(null);
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
+      if (weatherAbortRef.current) weatherAbortRef.current.abort();
     };
   }, []);
 
-  // Fetch Open-Meteo weather strictly for the active field's coordinates
-  const fetchWeather = useCallback(async (lat, lng, locationLabel) => {
-    if (lat == null || lng == null) {
-      setWeatherData(null);
-      setWeatherError(null);
-      return;
+  // Fetch Open-Meteo weather for any coordinates (uses 5-min cache + AbortController)
+  const fetchWeatherForCoords = useCallback(async (latInput, lngInput, locationLabel, { forceRefresh = false } = {}) => {
+    const lat = Number(latInput);
+    const lng = Number(lngInput);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      return null;
     }
 
-    setIsWeatherLoading(true);
-    setWeatherError(null);
+    const cacheKey = `${lat.toFixed(4)}:${lng.toFixed(4)}`;
+    const cached = weatherCacheRef.current.get(cacheKey);
+    if (!forceRefresh && cached && Date.now() - cached.ts < 5 * 60 * 1000) {
+      return cached.data;
+    }
 
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 8000);
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 8000);
-
       const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,precipitation&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset,uv_index_max&timezone=auto`;
-
       const response = await fetch(url, { signal: controller.signal });
       clearTimeout(timeoutId);
 
@@ -84,8 +92,6 @@ export const LocationProvider = ({ children }) => {
       }
 
       const data = await response.json();
-      if (!isMountedRef.current) return;
-
       const currentWmo = parseWmoCode(data.current?.weather_code);
       const temp = Math.round(data.current?.temperature_2m ?? 0);
       const humidity = Math.round(data.current?.relative_humidity_2m ?? 0);
@@ -140,8 +146,10 @@ export const LocationProvider = ({ children }) => {
         }
       }
 
-      setWeatherData({
+      const parsedWeather = {
         isGlobal: false,
+        latitude: lat,
+        longitude: lng,
         temp: `${temp}°C`,
         temperature: temp,
         condition: currentWmo.condition,
@@ -161,15 +169,51 @@ export const LocationProvider = ({ children }) => {
         locationLabel: locationLabel || `${lat.toFixed(2)}°, ${lng.toFixed(2)}°`,
         forecast: forecastDays,
         hourly,
-      });
+      };
+      weatherCacheRef.current.set(cacheKey, { ts: Date.now(), data: parsedWeather });
+      return parsedWeather;
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }, []);
+
+  // Fetch Open-Meteo weather strictly for the active field's coordinates
+  const fetchWeather = useCallback(async (lat, lng, locationLabel, fieldId = null, { forceRefresh = false } = {}) => {
+    if (lat == null || lng == null) {
+      if (weatherAbortRef.current) weatherAbortRef.current.abort();
+      setWeatherData(null);
+      setWeatherError(null);
+      return;
+    }
+
+    const cacheKey = `${Number(lat).toFixed(4)}:${Number(lng).toFixed(4)}`;
+    const cached = weatherCacheRef.current.get(cacheKey);
+    if (!forceRefresh && cached && Date.now() - cached.ts < 5 * 60 * 1000) {
+      setWeatherData({ ...cached.data, fieldId: fieldId || null });
+      setWeatherError(null);
+      setIsWeatherLoading(false);
+      return;
+    }
+
+    const reqId = ++weatherRequestIdRef.current;
+
+    // Clear stale weather from previous field immediately while fetching new field weather
+    setWeatherData(null);
+    setIsWeatherLoading(true);
+    setWeatherError(null);
+
+    try {
+      const parsedWeather = await fetchWeatherForCoords(lat, lng, locationLabel, { forceRefresh });
+      if (!isMountedRef.current || reqId !== weatherRequestIdRef.current) return;
+      setWeatherData(parsedWeather ? { ...parsedWeather, fieldId: fieldId || null } : null);
     } catch (err) {
-      if (!isMountedRef.current) return;
+      if (!isMountedRef.current || reqId !== weatherRequestIdRef.current || err?.name === 'AbortError') return;
       console.warn('Weather fetch error:', err);
       setWeatherError('Weather data temporarily unavailable.');
     } finally {
-      if (isMountedRef.current) setIsWeatherLoading(false);
+      if (isMountedRef.current && reqId === weatherRequestIdRef.current) setIsWeatherLoading(false);
     }
-  }, []);
+  }, [fetchWeatherForCoords]);
 
   // Load farmer's registered fields ONLY when authenticated and face-verified
   const reloadFields = useCallback(async () => {
@@ -178,6 +222,7 @@ export const LocationProvider = ({ children }) => {
       setActiveField(null);
       setWeatherData(null);
       setFieldsError(null);
+      setFieldsInitialized(false);
       return [];
     }
 
@@ -188,22 +233,27 @@ export const LocationProvider = ({ children }) => {
       const data = res?.data?.data || {};
       const nextFields = Array.isArray(data.fields) ? data.fields : [];
 
-      let sessionSelectedId = null;
+      let savedSelectedId = null;
       try {
-        sessionSelectedId = sessionStorage.getItem(SELECTED_FIELD_SESSION_KEY);
+        savedSelectedId =
+          localStorage.getItem(SELECTED_FIELD_SESSION_KEY) ||
+          sessionStorage.getItem(SELECTED_FIELD_SESSION_KEY);
       } catch {
         // ignore
       }
 
-      // Restore active field from session or Supabase persisted activeField
+      // Restore previously selected field if it belongs to this authenticated user,
+      // otherwise use backend activeField or automatically select the first registered field.
       const nextActive =
-        (sessionSelectedId && nextFields.find((f) => f.id === sessionSelectedId)) ||
+        (savedSelectedId && nextFields.find((f) => f.id === savedSelectedId)) ||
         (data.activeField && nextFields.find((f) => f.id === data.activeField.id)) ||
         nextFields.find((f) => f.is_active) ||
+        nextFields[0] ||
         null;
 
       if (nextActive?.id) {
         try {
+          localStorage.setItem(SELECTED_FIELD_SESSION_KEY, nextActive.id);
           sessionStorage.setItem(SELECTED_FIELD_SESSION_KEY, nextActive.id);
         } catch {
           // ignore
@@ -214,10 +264,13 @@ export const LocationProvider = ({ children }) => {
       setFields(nextFields);
       setActiveField(nextActive);
       setFieldCount(nextFields.length);
+      setFieldsInitialized(true);
       return nextFields;
     } catch (err) {
       if (!isMountedRef.current) return [];
-      setFieldsError(err?.response?.data?.message || 'Unable to load registered fields.');
+      // Do NOT treat a database/network failure as zero fields
+      setFieldsError(err?.response?.data?.message || 'Unable to load your registered fields from the database.');
+      setFieldsInitialized(true);
       return [];
     } finally {
       if (isMountedRef.current) setFieldsLoading(false);
@@ -240,7 +293,7 @@ export const LocationProvider = ({ children }) => {
       const label = [activeField.field_name, activeField.district || activeField.city]
         .filter(Boolean)
         .join(' · ');
-      fetchWeather(activeField.latitude, activeField.longitude, label);
+      fetchWeather(activeField.latitude, activeField.longitude, label, activeField.id);
     } else {
       setWeatherData(null);
       setWeatherError(null);
@@ -249,6 +302,7 @@ export const LocationProvider = ({ children }) => {
 
   const clearSessionLocation = useCallback(() => {
     try {
+      localStorage.removeItem(SELECTED_FIELD_SESSION_KEY);
       sessionStorage.removeItem(SELECTED_FIELD_SESSION_KEY);
       localStorage.removeItem('agrisphere_soil_test_v1');
       localStorage.removeItem('agrisphere_registered_farm_v1');
@@ -256,6 +310,8 @@ export const LocationProvider = ({ children }) => {
       // ignore
     }
     setActiveField(null);
+    setGpsLocation(null);
+    setGpsStatus({ loading: false, error: null, permissionStatus: 'prompt' });
     setWeatherData(null);
     setWeatherError(null);
   }, []);
@@ -265,6 +321,7 @@ export const LocationProvider = ({ children }) => {
     try {
       localStorage.removeItem('agrisphere_soil_test_v1');
       localStorage.removeItem('agrisphere_registered_farm_v1');
+      localStorage.setItem(SELECTED_FIELD_SESSION_KEY, fieldId);
       sessionStorage.setItem(SELECTED_FIELD_SESSION_KEY, fieldId);
     } catch {
       // ignore
@@ -288,6 +345,7 @@ export const LocationProvider = ({ children }) => {
     }
     if (payload.isActive && data.activeField) {
       try {
+        localStorage.setItem(SELECTED_FIELD_SESSION_KEY, data.activeField.id);
         sessionStorage.setItem(SELECTED_FIELD_SESSION_KEY, data.activeField.id);
       } catch {
         // ignore
@@ -322,59 +380,135 @@ export const LocationProvider = ({ children }) => {
     setFieldCount(nextFields.length);
     if (deletingActive) {
       try {
+        localStorage.removeItem(SELECTED_FIELD_SESSION_KEY);
         sessionStorage.removeItem(SELECTED_FIELD_SESSION_KEY);
         localStorage.removeItem('agrisphere_soil_test_v1');
         localStorage.removeItem('agrisphere_registered_farm_v1');
       } catch {
         // ignore
       }
-      setActiveField(null);
+      const fallbackActive = nextFields[0] || null;
+      setActiveField(fallbackActive);
+      if (fallbackActive?.id) {
+        try {
+          localStorage.setItem(SELECTED_FIELD_SESSION_KEY, fallbackActive.id);
+          sessionStorage.setItem(SELECTED_FIELD_SESSION_KEY, fallbackActive.id);
+        } catch {
+          // ignore
+        }
+      }
       setWeatherData(null);
     }
     return { ...data, deletedWasActive: deletingActive };
   }, [activeField?.id, setFieldCount]);
 
-  // Optional one-shot GPS helper ONLY for Field Registration map convenience (never sets activeField automatically)
-  const requestGpsHint = useCallback(() => {
-    return new Promise((resolve, reject) => {
-      if (!navigator.geolocation) {
+  // Optional one-shot GPS helper for Field Registration, Farm & Maps (never overwrites activeField automatically)
+  const clearGpsLocation = useCallback(() => {
+    setGpsLocation(null);
+    setGpsStatus((prev) => ({ ...prev, error: null }));
+  }, []);
+
+  const requestGpsHint = useCallback(({ forceRefresh = false } = {}) => {
+    if (!forceRefresh && gpsLocation && Date.now() - gpsLocation.detectedAt < 2 * 60 * 1000) {
+      return Promise.resolve(gpsLocation);
+    }
+    if (gpsPromiseRef.current) {
+      return gpsPromiseRef.current;
+    }
+
+    const promise = new Promise((resolve, reject) => {
+      if (typeof window !== 'undefined' && window.isSecureContext === false) {
+        const msg = 'Browser geolocation requires HTTPS or localhost.';
+        setGpsStatus({ loading: false, error: msg, permissionStatus: 'unavailable' });
+        reject(new Error(msg));
+        return;
+      }
+
+      if (typeof navigator === 'undefined' || !navigator.geolocation) {
         const msg = 'Geolocation is not supported by your browser.';
         setGpsStatus({ loading: false, error: msg, permissionStatus: 'unavailable' });
         reject(new Error(msg));
         return;
       }
 
+      const getPosition = (options) =>
+        new Promise((resPos, rejPos) => {
+          navigator.geolocation.getCurrentPosition(resPos, rejPos, options);
+        });
+
       setGpsStatus({ loading: true, error: null, permissionStatus: 'prompt' });
-      navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          const { latitude: lat, longitude: lng } = pos.coords;
+
+      (async () => {
+        try {
+          let pos;
           try {
-            const geo = await reverseGeocode(lat, lng);
-            setGpsStatus({ loading: false, error: null, permissionStatus: 'granted' });
-            resolve({ latitude: lat, longitude: lng, ...geo });
+            pos = await getPosition({ enableHighAccuracy: true, timeout: 7000, maximumAge: 30000 });
+          } catch (firstErr) {
+            // Code 1 = PERMISSION_DENIED (do not retry); retry standard accuracy on timeout/unavailable (common on desktop/Wi-Fi)
+            if (firstErr?.code === 1) {
+              throw firstErr;
+            }
+            pos = await getPosition({ enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
+          }
+
+          const lat = Number(pos?.coords?.latitude);
+          const lng = Number(pos?.coords?.longitude);
+          if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+            throw new Error('Browser returned invalid GPS coordinates.');
+          }
+
+          let geo;
+          try {
+            geo = await reverseGeocode(lat, lng);
           } catch {
-            setGpsStatus({ loading: false, error: null, permissionStatus: 'granted' });
-            resolve({
+            geo = {
               latitude: lat,
               longitude: lng,
               formattedName: `${lat.toFixed(4)}°N, ${lng.toFixed(4)}°E`,
               fullAddress: `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
-            });
+            };
           }
-        },
-        (err) => {
-          const perm = err.code === 1 ? 'denied' : 'unavailable';
-          const msg =
-            err.code === 1
-              ? 'Location permission denied. Search or click on the map to select your field.'
-              : 'Unable to detect device GPS. Search or click on the map instead.';
-          setGpsStatus({ loading: false, error: msg, permissionStatus: perm });
+
+          const resolved = {
+            latitude: lat,
+            longitude: lng,
+            accuracy: Number.isFinite(pos?.coords?.accuracy) ? Math.round(pos.coords.accuracy) : null,
+            ...geo,
+            detectedAt: Date.now(),
+          };
+
+          if (isMountedRef.current) {
+            setGpsLocation(resolved);
+            setGpsStatus({ loading: false, error: null, permissionStatus: 'granted' });
+          }
+          resolve(resolved);
+        } catch (err) {
+          let perm = 'unavailable';
+          let msg = 'Unable to detect device GPS. Search or click on the map instead.';
+          if (err?.code === 1) {
+            perm = 'denied';
+            msg = 'Location permission denied. Enable location access in browser settings, or search / click on the map.';
+          } else if (err?.code === 3) {
+            msg = 'Location request timed out. Try again or search / click on the map instead.';
+          } else if (err?.code === 2) {
+            msg = 'Location unavailable from your device/OS. Check location services or search / click on the map.';
+          } else if (err?.message) {
+            msg = err.message;
+          }
+
+          if (isMountedRef.current) {
+            setGpsStatus({ loading: false, error: msg, permissionStatus: perm });
+          }
           reject(new Error(msg));
-        },
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
-      );
+        } finally {
+          gpsPromiseRef.current = null;
+        }
+      })();
     });
-  }, []);
+
+    gpsPromiseRef.current = promise;
+    return promise;
+  }, [gpsLocation]);
 
   const hasActiveField = Boolean(
     isAuthenticated && faceVerifiedForSession && activeField && activeField.latitude != null
@@ -395,7 +529,7 @@ export const LocationProvider = ({ children }) => {
 
   const refreshLocation = useCallback(() => {
     if (hasActiveField) {
-      fetchWeather(activeField.latitude, activeField.longitude, formattedName);
+      fetchWeather(activeField.latitude, activeField.longitude, formattedName, activeField.id, { forceRefresh: true });
     }
   }, [hasActiveField, activeField, formattedName, fetchWeather]);
 
@@ -405,6 +539,7 @@ export const LocationProvider = ({ children }) => {
     activeField,
     hasActiveField,
     fieldsLoading,
+    fieldsInitialized,
     fieldsError,
     reloadFields,
     selectActiveField,
@@ -436,6 +571,8 @@ export const LocationProvider = ({ children }) => {
     isManual: hasActiveField,
     isStale: false,
     permissionStatus: gpsStatus.permissionStatus,
+    gpsStatus,
+    gpsLocation,
     loadingStatus: fieldsLoading || gpsStatus.loading,
     errorStatus: fieldsError || gpsStatus.error,
 
@@ -448,6 +585,8 @@ export const LocationProvider = ({ children }) => {
     // Actions
     requestGpsHint,
     requestCurrentLocation: requestGpsHint,
+    clearGpsLocation,
+    fetchWeatherForCoords,
     retryLocation: refreshLocation,
     refreshLocation,
     searchLocations: searchPlaces,

@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   Sprout,
@@ -20,8 +20,12 @@ import {
   PanelLeftOpen,
   MapPin,
   LogIn,
+  Plus,
+  Loader2,
+  AlertCircle,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { useLocationContext } from '../../context/LocationContext.jsx';
 
 const navSections = [
   {
@@ -66,7 +70,17 @@ const Sidebar = ({
   onToggleCollapse,
 }) => {
   const location = useLocation();
-  const { user, isAuthenticated } = useAuth();
+  const navigate = useNavigate();
+  const {
+    fields,
+    activeField,
+    fieldsLoading,
+    fieldsError,
+    selectActiveField,
+    reloadFields,
+  } = useLocationContext();
+  const { user, isAuthenticated, faceVerifiedForSession } = useAuth();
+
 
   const handleToggle = () => {
     if (isMobileOpen && onCloseMobile) {
@@ -171,31 +185,97 @@ const Sidebar = ({
                 const isActive = isItemActive(item.path);
 
                 return (
-                  <NavLink
-                    key={item.name}
-                    to={item.path}
-                    onClick={onCloseMobile}
-                    title={isCollapsed ? item.name : undefined}
-                    className={`flex items-center rounded-lg text-sm transition-colors ${
-                      isActive
-                        ? 'bg-[#15803D] text-white font-medium shadow-xs'
-                        : 'text-[#1F2937] hover:bg-[#DCFCE7]/60 hover:text-[#15803D]'
-                    } ${
-                      isCollapsed
-                        ? 'justify-center w-10 h-10 mx-auto p-0'
-                        : 'gap-3 px-3 py-2 w-full'
-                    }`}
-                  >
-                    <Icon
-                      className={`w-5 h-5 shrink-0 ${
-                        isActive ? 'text-white' : 'text-[#64748B]'
+                  <div key={item.name} className="space-y-1">
+                    <NavLink
+                      to={item.path}
+                      onClick={onCloseMobile}
+                      title={isCollapsed ? item.name : undefined}
+                      className={`flex items-center rounded-lg text-sm transition-colors ${
+                        isActive
+                          ? 'bg-[#15803D] text-white font-medium shadow-xs'
+                          : 'text-[#1F2937] hover:bg-[#DCFCE7]/60 hover:text-[#15803D]'
+                      } ${
+                        isCollapsed
+                          ? 'justify-center w-10 h-10 mx-auto p-0'
+                          : 'gap-3 px-3 py-2 w-full'
                       }`}
-                    />
+                    >
+                      <Icon
+                        className={`w-5 h-5 shrink-0 ${
+                          isActive ? 'text-white' : 'text-[#64748B]'
+                        }`}
+                      />
+                      {!isCollapsed && <span className="truncate">{item.name}</span>}
+                    </NavLink>
 
-                    {!isCollapsed && (
-                      <span className="truncate">{item.name}</span>
-                    )}
-                  </NavLink>
+                    {/* Dynamic Saved Fields Sub-list under My Farm */}
+                    {!isCollapsed &&
+                      item.path === '/my-farm' &&
+                      isAuthenticated &&
+                      faceVerifiedForSession && (
+                        <div className="ml-4 pl-3 border-l border-emerald-200/80 space-y-0.5 py-0.5">
+                          {fieldsLoading && fields.length === 0 ? (
+                            <div className="flex items-center gap-1.5 px-2 py-1 text-[11px] text-[#64748B]">
+                              <Loader2 className="w-3 h-3 animate-spin text-[#15803D]" />
+                              <span>Loading fields...</span>
+                            </div>
+                          ) : fieldsError && fields.length === 0 ? (
+                            <button
+                              type="button"
+                              onClick={reloadFields}
+                              className="flex items-center gap-1.5 px-2 py-1 text-[11px] text-rose-600 hover:text-rose-700 font-medium cursor-pointer"
+                            >
+                              <AlertCircle className="w-3 h-3 shrink-0" />
+                              <span>Retry loading fields</span>
+                            </button>
+                          ) : (
+                            fields.map((field) => {
+                              const isSelectedField = activeField?.id === field.id;
+                              return (
+                                <button
+                                  key={field.id}
+                                  type="button"
+                                  onClick={async () => {
+                                    try {
+                                      await selectActiveField(field.id);
+                                    } catch {
+                                      // ignore
+                                    }
+                                    navigate('/my-farm');
+                                    if (onCloseMobile) onCloseMobile();
+                                  }}
+                                  className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-xs text-left transition-colors cursor-pointer ${
+                                    isSelectedField
+                                      ? 'bg-[#DCFCE7] text-[#14532D] font-semibold'
+                                      : 'text-[#475569] hover:bg-slate-100 hover:text-[#15803D]'
+                                  }`}
+                                  title={`${field.field_name}${field.district ? ` — ${field.district}` : ''}`}
+                                >
+                                  <MapPin
+                                    className={`w-3 h-3 shrink-0 ${
+                                      isSelectedField ? 'text-[#15803D]' : 'text-slate-400'
+                                    }`}
+                                  />
+                                  <span className="truncate flex-1">{field.field_name}</span>
+                                </button>
+                              );
+                            })
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigate('/my-farm?action=add');
+                              if (onCloseMobile) onCloseMobile();
+                            }}
+                            className="w-full flex items-center gap-1.5 px-2 py-1.5 rounded-md text-xs font-semibold text-[#15803D] hover:bg-[#DCFCE7]/60 transition-colors cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5 shrink-0" />
+                            <span>Add New Field</span>
+                          </button>
+                        </div>
+                      )}
+                  </div>
                 );
               })}
             </div>

@@ -58,11 +58,142 @@ function isGoogleProviderUser(authUser) {
 }
 
 function isEmailVerified(authUser) {
+  const identities = Array.isArray(authUser?.identities) ? authUser.identities : [];
   return Boolean(
     authUser?.email_confirmed_at ||
       authUser?.confirmed_at ||
-      authUser?.user_metadata?.email_verified === true
+      authUser?.user_metadata?.email_verified === true ||
+      authUser?.user_metadata?.email_verified === 'true' ||
+      identities.some(
+        (ident) =>
+          ident?.identity_data?.email_verified === true ||
+          ident?.identity_data?.email_verified === 'true'
+      )
   );
+}
+
+export async function ensureSupabaseProfileExists(user, accessToken = null) {
+  const dbClient = getSupabaseClientForRequest(accessToken);
+  if (!dbClient || !user) return { ok: true, skipped: true };
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!uuidRegex.test(String(user.id || ''))) {
+    const err = new Error('Farmer profile ID is not a valid Supabase UUID.');
+    err.statusCode = 400;
+    err.code = 'INVALID_FARMER_ID';
+    throw err;
+  }
+
+  const now = new Date().toISOString();
+  const { data: existingProfile, error: fetchErr } = await dbClient
+    .from('profiles')
+    .select('*')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  if (fetchErr) {
+    const err = new Error(`Unable to verify farmer profile in database: ${fetchErr.message}`);
+    err.statusCode = fetchErr.code === '42501' ? 403 : 500;
+    err.code = fetchErr.code || 'PROFILE_LOOKUP_FAILED';
+    throw err;
+  }
+
+  if (existingProfile) {
+    return { ok: true, profile: existingProfile };
+  }
+
+  const safeRole = ['farmer', 'buyer', 'shop', 'fpo', 'expert', 'admin', 'trader', 'supplier'].includes(
+    user.role
+  )
+    ? user.role
+    : 'farmer';
+
+  const { data: insertedProfile, error: insertErr } = await dbClient
+    .from('profiles')
+    .insert({
+      id: user.id,
+      full_name: user.full_name || (user.email ? user.email.split('@')[0] : 'AgriSphere Farmer'),
+      email: user.email || null,
+      avatar_url: user.avatar_url || null,
+      auth_provider: 'google',
+      profile_completed: Boolean(user.profile_completed),
+      face_enrolled: Boolean(user.face_enrolled),
+      onboarding_completed: Boolean(user.onboarding_completed),
+      role: safeRole,
+      district: user.district || null,
+      state: user.state || null,
+      pincode: user.pincode || null,
+      last_login_at: now,
+      created_at: now,
+      updated_at: now,
+    })
+    .select()
+    .single();
+
+  if (!insertErr && insertedProfile) {
+    return { ok: true, profile: insertedProfile, created: true };
+  }
+
+  // Handle concurrent insert race cleanly by re-fetching existing profile
+  if (insertErr && insertErr.code === '23505') {
+    const { data: racedProfile } = await dbClient
+      .from('profiles')
+      .select('*')
+      .eq('id', user.id)
+      .maybeSingle();
+    if (racedProfile) {
+      return { ok: true, profile: racedProfile };
+    }
+  }
+
+  // Fallback for pre-07_google_oauth_profiles schemas that only allow ('farmer','expert','admin','trader')
+  if (insertErr && (insertErr.code === '23514' || insertErr.code === '42703' || insertErr.code === 'PGRST204')) {
+    const legacyRole = ['farmer', 'expert', 'admin', 'trader'].includes(safeRole) ? safeRole : 'farmer';
+    const { data: minProfile, error: minErr } = await dbClient
+      .from('profiles')
+      .insert({
+        id: user.id,
+        full_name: user.full_name || 'AgriSphere Farmer',
+        role: legacyRole,
+        district: user.district || null,
+        state: user.state || null,
+        pincode: user.pincode || null,
+        profile_completed: Boolean(user.profile_completed),
+        face_enrolled: Boolean(user.face_enrolled),
+        created_at: now,
+        updated_at: now,
+      })
+      .select()
+      .single();
+    if (!minErr && minProfile) {
+      return { ok: true, profile: minProfile, created: true };
+    }
+    if (minErr && (minErr.code === '42703' || minErr.code === 'PGRST204')) {
+      const { data: bareProfile, error: bareErr } = await dbClient
+        .from('profiles')
+        .insert({
+          id: user.id,
+          full_name: user.full_name || 'AgriSphere Farmer',
+          role: legacyRole,
+          district: user.district || null,
+          state: user.state || null,
+          pincode: user.pincode || null,
+          created_at: now,
+          updated_at: now,
+        })
+        .select()
+        .single();
+      if (!bareErr && bareProfile) {
+        return { ok: true, profile: bareProfile, created: true };
+      }
+    }
+  }
+
+  const err = new Error(
+    `Farmer profile could not be created in public.profiles: ${insertErr?.message || 'Unknown database error'}`
+  );
+  err.statusCode = insertErr?.code === '42501' ? 403 : 500;
+  err.code = insertErr?.code || 'PROFILE_CREATE_FAILED';
+  throw err;
 }
 
 async function syncSupabaseProfileRow(resolved, accessToken = null) {
@@ -74,58 +205,40 @@ async function syncSupabaseProfileRow(resolved, accessToken = null) {
 
   try {
     const now = new Date().toISOString();
-    const { data: existingProfile, error: fetchErr } = await dbClient
-      .from('profiles')
-      .select('*')
-      .eq('id', user.id)
-      .maybeSingle();
-
-    if (fetchErr) throw fetchErr;
-
-    if (existingProfile) {
+    const result = await ensureSupabaseProfileExists(user, accessToken);
+    const existingProfile = result?.profile;
+    if (existingProfile && !result.created) {
       // Preserve existing database profile data (never overwrite farmer's saved name or completion flags)
       if (existingProfile.full_name) user.full_name = existingProfile.full_name;
       if (existingProfile.role) user.role = existingProfile.role;
       user.profile_completed = Boolean(existingProfile.profile_completed);
       user.face_enrolled = Boolean(existingProfile.face_enrolled);
-      user.onboarding_completed = Boolean(existingProfile.onboarding_completed);
+      if ('onboarding_completed' in existingProfile) {
+        user.onboarding_completed = Boolean(existingProfile.onboarding_completed);
+      } else if (existingProfile.profile_completed) {
+        user.onboarding_completed = true;
+      }
       if (existingProfile.district !== undefined) user.district = existingProfile.district;
       if (existingProfile.state !== undefined) user.state = existingProfile.state;
       if (existingProfile.pincode !== undefined) user.pincode = existingProfile.pincode;
-      resolved.needsOnboarding = !user.onboarding_completed;
+      resolved.needsOnboarding = user.onboarding_completed === false;
       marketplaceStore.persist();
+
+      const profilePatch = { updated_at: now };
+      if ('avatar_url' in existingProfile) {
+        profilePatch.avatar_url = user.avatar_url || existingProfile.avatar_url || null;
+      }
+      if ('last_login_at' in existingProfile) {
+        profilePatch.last_login_at = now;
+      }
 
       await dbClient
         .from('profiles')
-        .update({
-          avatar_url: user.avatar_url || existingProfile.avatar_url || null,
-          last_login_at: now,
-          updated_at: now,
-        })
+        .update(profilePatch)
         .eq('id', user.id);
-      return;
     }
-
-    // Create profile only when one does not exist, keyed by stable authenticated user ID
-    await dbClient.from('profiles').insert({
-      id: user.id,
-      full_name: user.full_name,
-      email: user.email,
-      avatar_url: user.avatar_url || null,
-      auth_provider: 'google',
-      profile_completed: Boolean(user.profile_completed),
-      face_enrolled: Boolean(user.face_enrolled),
-      onboarding_completed: Boolean(user.onboarding_completed),
-      role: user.role || 'farmer',
-      district: user.district || null,
-      state: user.state || null,
-      pincode: user.pincode || null,
-      last_login_at: now,
-      created_at: now,
-      updated_at: now,
-    });
   } catch (err) {
-    console.warn('[SUPABASE PROFILE SYNC SKIPPED]', err?.message || err);
+    console.warn('[SUPABASE PROFILE SYNC SKIPPED]', err?.code || '', err?.message || err);
   }
 }
 
@@ -139,8 +252,18 @@ export async function verifySupabaseAccessToken(token) {
     if (error || !data?.user) {
       const meta = inspectUnverifiedJwtMetadata(token);
       console.warn(
-        `[AUTH SUPABASE GETUSER FAILED] alg=${meta.alg || 'unknown'} status=${error?.status || 'none'} message=${error?.message || 'no user returned'}`
+        `[AUTH SUPABASE GETUSER FAILED] alg=${meta.alg || 'unknown'} status=${error?.status || 'none'} name=${error?.name || 'none'} message=${error?.message || 'no user returned'}`
       );
+      const isUpstreamUnavailable =
+        error?.name === 'AuthRetryableFetchError' ||
+        error?.status === 0 ||
+        (typeof error?.status === 'number' && error.status >= 500);
+      if (isUpstreamUnavailable) {
+        const err = new Error('Unable to reach Supabase Auth to verify your Google session. Please try again shortly.');
+        err.statusCode = 503;
+        err.code = 'SUPABASE_AUTH_UNREACHABLE';
+        throw err;
+      }
       const err = new Error('Invalid or expired Google session token. Please sign in with Google again.');
       err.statusCode = 401;
       err.code = 'SUPABASE_TOKEN_INVALID';
@@ -188,7 +311,10 @@ export async function verifySupabaseAccessToken(token) {
   });
 
   await syncSupabaseProfileRow(resolved, token);
-  return resolved;
+  return {
+    ...resolved,
+    supabaseAuthUid: authUser.id,
+  };
 }
 
 async function resolveBearerSession(token, { requireSupabaseAuth = false } = {}) {
@@ -260,6 +386,7 @@ export const authenticateSupabaseGoogleToken = async (req, res, next) => {
     req.sellerProfile = resolved.sellerProfile;
     req.authNeedsOnboarding = Boolean(resolved.needsOnboarding);
     req.authProvider = resolved.authProvider;
+    req.supabaseAuthUid = resolved.supabaseAuthUid || null;
     req.supabaseAccessToken = resolved.authProvider === 'google' ? token : null;
     return next();
   } catch (err) {
@@ -290,6 +417,7 @@ export const authenticateToken = async (req, res, next) => {
     req.sellerProfile = resolved.sellerProfile;
     req.authNeedsOnboarding = Boolean(resolved.needsOnboarding);
     req.authProvider = resolved.authProvider;
+    req.supabaseAuthUid = resolved.supabaseAuthUid || null;
     req.supabaseAccessToken = resolved.authProvider === 'google' ? token : null;
     return next();
   } catch (err) {

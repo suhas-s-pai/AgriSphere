@@ -21,6 +21,7 @@ const FaceVerifyPage = () => {
     needsCombinedOnboarding,
     needsFaceVerification,
     needsFieldRegistration,
+    fieldCount,
     setFaceSessionToken,
     logout,
   } = useAuth();
@@ -39,11 +40,7 @@ const FaceVerifyPage = () => {
       return;
     }
     if (!needsFaceVerification) {
-      if (needsFieldRegistration) {
-        navigate('/field-registration', { replace: true });
-      } else {
-        navigate('/select-field', { replace: true });
-      }
+      navigate('/my-farm', { replace: true });
     }
   }, [
     isInitializing,
@@ -76,11 +73,7 @@ const FaceVerifyPage = () => {
     }
 
     setFaceSessionToken(sessionToken);
-    if (needsFieldRegistration) {
-      navigate('/field-registration', { replace: true });
-    } else {
-      navigate('/select-field', { replace: true });
-    }
+    navigate('/my-farm', { replace: true });
   };
 
   if (isInitializing || !user) {

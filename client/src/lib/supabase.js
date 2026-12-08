@@ -18,6 +18,7 @@ export const isSupabaseAuthConfigured = Boolean(!isPlaceholderUrl && !isPlacehol
 export const supabase = isSupabaseAuthConfigured
   ? createClient(supabaseUrl, supabaseAnonKey, {
       auth: {
+        flowType: 'pkce',
         autoRefreshToken: true,
         persistSession: true,
         detectSessionInUrl: true,

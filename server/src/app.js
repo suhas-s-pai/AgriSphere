@@ -42,7 +42,17 @@ const allowedOrigin =
   process.env.CLIENT_URL || 'http://localhost:5173';
 
 app.use(cors({
-  origin: allowedOrigin,
+  origin(origin, callback) {
+    if (!origin) return callback(null, true);
+    if (origin === allowedOrigin) return callback(null, true);
+    if (
+      process.env.NODE_ENV !== 'production' &&
+      /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)
+    ) {
+      return callback(null, true);
+    }
+    return callback(new Error('Not allowed by CORS'));
+  },
   credentials: true,
 }));
 

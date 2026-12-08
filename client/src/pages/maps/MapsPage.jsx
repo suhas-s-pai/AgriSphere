@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   MapPin,
   Search,
@@ -12,10 +12,13 @@ import {
   Phone,
   Clock,
   ShieldCheck,
+  Loader2,
+  AlertCircle,
 } from 'lucide-react';
 import LeafletMap from '../../components/common/LeafletMap.jsx';
 import { useLocationContext } from '../../context/LocationContext.jsx';
 import { calculateDistanceKm } from '../../services/marketService.js';
+import { findNearbyAgriculturalPlaces } from '../../services/nearbyPlacesService.js';
 
 // Verified Agricultural Public Infrastructure Directory
 const verifiedAgriLocations = [
@@ -156,26 +159,207 @@ const categories = [
 ];
 
 const MapsPage = () => {
-  const { latitude, longitude, formattedName, isGps, isGlobal } = useLocationContext();
+  const {
+    activeField,
+    hasActiveField,
+    latitude,
+    longitude,
+    formattedName,
+    isGlobal,
+    gpsLocation,
+    gpsStatus,
+    requestGpsHint,
+    clearGpsLocation,
+    searchLocations,
+    reverseGeocode,
+  } = useLocationContext();
 
   const [activeCategory, setActiveCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPlace, setSelectedPlace] = useState(null);
+  const [discoveredPlaces, setDiscoveredPlaces] = useState([]);
+  const [nearbyStatus, setNearbyStatus] = useState('');
+  const [nearbyLoading, setNearbyLoading] = useState(false);
 
-  const hasCoords = latitude != null && longitude != null;
+  // Location source mode on MapsPage: 'field' | 'gps' | 'manual'
+  const [locationMode, setLocationMode] = useState('field');
+  const [manualCenter, setManualCenter] = useState(null);
+  const [locationSearchQuery, setLocationSearchQuery] = useState('');
+  const [locationSearchResults, setLocationSearchResults] = useState([]);
+  const [locationSearching, setLocationSearching] = useState(false);
+  const [locationError, setLocationError] = useState('');
+  const [allowMapPick, setAllowMapPick] = useState(false);
 
-  // Compute geographical distance to each verified point
-  const placesWithDistance = useMemo(() => {
-    return verifiedAgriLocations.map((item) => {
-      const distance = hasCoords
-        ? calculateDistanceKm(latitude, longitude, item.position[0], item.position[1])
-        : null;
-      return { ...item, distance };
-    }).sort((a, b) => {
-      if (a.distance != null && b.distance != null) return a.distance - b.distance;
-      return 0;
+  // Resolve effective coordinates from shared LocationContext (activeField or detected GPS) or manual fallback
+  const activeLat =
+    locationMode === 'gps' && gpsLocation?.latitude != null
+      ? Number(gpsLocation.latitude)
+      : locationMode === 'manual' && manualCenter?.latitude != null
+      ? Number(manualCenter.latitude)
+      : hasActiveField && latitude != null
+      ? Number(latitude)
+      : gpsLocation?.latitude != null
+      ? Number(gpsLocation.latitude)
+      : null;
+
+  const activeLng =
+    locationMode === 'gps' && gpsLocation?.longitude != null
+      ? Number(gpsLocation.longitude)
+      : locationMode === 'manual' && manualCenter?.longitude != null
+      ? Number(manualCenter.longitude)
+      : hasActiveField && longitude != null
+      ? Number(longitude)
+      : gpsLocation?.longitude != null
+      ? Number(gpsLocation.longitude)
+      : null;
+
+  const activeLocationLabel =
+    locationMode === 'gps' && gpsLocation
+      ? gpsLocation.formattedName || `${activeLat?.toFixed(4)}°N, ${activeLng?.toFixed(4)}°E`
+      : locationMode === 'manual' && manualCenter
+      ? manualCenter.formattedName || `${activeLat?.toFixed(4)}°N, ${activeLng?.toFixed(4)}°E`
+      : hasActiveField
+      ? activeField?.field_name || formattedName
+      : gpsLocation?.formattedName || 'Regional Overview';
+
+  const hasCoords = Number.isFinite(activeLat) && Number.isFinite(activeLng);
+
+  const handleDetectMyLocation = async () => {
+    setLocationError('');
+    setAllowMapPick(false);
+    try {
+      await requestGpsHint();
+      setLocationMode('gps');
+      setSelectedPlace(null);
+    } catch (err) {
+      setLocationError(
+        err?.message || 'Unable to detect your current location. Search for a town or pick a point on the map below.'
+      );
+    }
+  };
+
+  const handleUseActiveField = () => {
+    setLocationError('');
+    setAllowMapPick(false);
+    setLocationMode('field');
+    setSelectedPlace(null);
+  };
+
+  const handleLocationSearch = async (e) => {
+    e.preventDefault();
+    const q = locationSearchQuery.trim();
+    if (q.length < 2) return;
+    setLocationSearching(true);
+    setLocationError('');
+    try {
+      const results = await searchLocations(q);
+      setLocationSearchResults(results || []);
+      if (!results || results.length === 0) {
+        setLocationError('No matching places found. Try another town/village or click "Pick on Map".');
+      }
+    } catch {
+      setLocationError('Place search is temporarily unavailable. Click "Pick on Map" to choose coordinates.');
+    } finally {
+      setLocationSearching(false);
+    }
+  };
+
+  const handleSelectManualPlace = (place) => {
+    const lat = Number(place.latitude);
+    const lng = Number(place.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    setManualCenter({
+      latitude: lat,
+      longitude: lng,
+      formattedName: place.formattedName || place.displayName || `${lat.toFixed(4)}°N, ${lng.toFixed(4)}°E`,
     });
-  }, [hasCoords, latitude, longitude]);
+    setLocationMode('manual');
+    setLocationSearchResults([]);
+    setLocationSearchQuery(place.formattedName || '');
+    setLocationError('');
+    setAllowMapPick(false);
+    setSelectedPlace(null);
+  };
+
+  const handleMapLocationPick = async ([lat, lng]) => {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    setLocationMode('manual');
+    setAllowMapPick(false);
+    setLocationError('');
+    setSelectedPlace(null);
+    setManualCenter({
+      latitude: lat,
+      longitude: lng,
+      formattedName: `${lat.toFixed(4)}°N, ${lng.toFixed(4)}°E`,
+    });
+    try {
+      const geo = await reverseGeocode(lat, lng);
+      setManualCenter({
+        latitude: lat,
+        longitude: lng,
+        formattedName: geo.formattedName || `${lat.toFixed(4)}°N, ${lng.toFixed(4)}°E`,
+      });
+    } catch {
+      // Keep raw coordinates label
+    }
+  };
+
+  useEffect(() => {
+    setSelectedPlace(null);
+    setDiscoveredPlaces([]);
+    if (!hasCoords) {
+      setNearbyLoading(false);
+      setNearbyStatus('Select a registered field, detect your GPS location, or pick a place on the map to discover nearby agricultural services.');
+      return;
+    }
+    let active = true;
+    setNearbyLoading(true);
+    setNearbyStatus(`Searching OpenStreetMap for nearby agricultural services near ${activeLocationLabel}...`);
+    findNearbyAgriculturalPlaces(activeLat, activeLng, 30, 'all')
+      .then((items) => {
+        if (!active) return;
+        setDiscoveredPlaces(items || []);
+        setNearbyStatus(
+          items?.length
+            ? `Found ${items.length} nearby mapped agricultural services within 30 km of ${activeLocationLabel}.`
+            : `No mapped agricultural services found in OpenStreetMap within 30 km of ${activeLocationLabel}.`
+        );
+      })
+      .catch(() => {
+        if (!active) return;
+        setNearbyStatus('Live OpenStreetMap service discovery is temporarily unavailable.');
+      })
+      .finally(() => {
+        if (active) setNearbyLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [hasCoords, activeLat, activeLng, activeLocationLabel]);
+
+  // Compute geographical distance to each nearby point from effective coordinates
+  const placesWithDistance = useMemo(() => {
+    const curatedNearby = verifiedAgriLocations
+      .map((item) => {
+        const distance = hasCoords
+          ? calculateDistanceKm(activeLat, activeLng, item.position[0], item.position[1])
+          : null;
+        return { ...item, distance };
+      })
+      .filter((item) => !hasCoords || (item.distance != null && item.distance <= 100));
+
+    const combined = [...discoveredPlaces, ...curatedNearby];
+    const unique = combined.filter(
+      (item, idx, all) =>
+        all.findIndex(
+          (x) =>
+            (x.id && x.id === item.id) ||
+            (x.title || '').toLowerCase() === (item.title || '').toLowerCase()
+        ) === idx
+    );
+
+    return unique.sort((a, b) => (a.distance ?? 99999) - (b.distance ?? 99999));
+  }, [hasCoords, activeLat, activeLng, discoveredPlaces]);
 
   const filteredLocations = useMemo(() => {
     return placesWithDistance.filter((place) => {
@@ -207,39 +391,165 @@ const MapsPage = () => {
     if (hasCoords) {
       list.unshift({
         id: 'user_active_location',
-        title: `📍 Your Active Location (${formattedName})`,
-        type: isGps ? 'Current GPS Location' : 'Selected Location',
-        position: [latitude, longitude],
+        title:
+          locationMode === 'gps'
+            ? `Current GPS: ${activeLocationLabel}`
+            : locationMode === 'manual'
+            ? `Selected Area: ${activeLocationLabel}`
+            : `Active Field: ${activeLocationLabel}`,
+        type:
+          locationMode === 'gps'
+            ? 'Detected Browser Location'
+            : locationMode === 'manual'
+            ? 'Manually Selected Location'
+            : 'Selected Agricultural Field',
+        position: [activeLat, activeLng],
         color: '#0284C7',
-        description: `Coordinates: ${latitude.toFixed(4)}°N, ${longitude.toFixed(4)}°E`,
+        description: nearbyStatus || `${activeLat.toFixed(4)}°N, ${activeLng.toFixed(4)}°E`,
       });
     }
 
     return list;
-  }, [filteredLocations, hasCoords, latitude, longitude, formattedName, isGps]);
+  }, [filteredLocations, hasCoords, activeLat, activeLng, locationMode, activeLocationLabel, nearbyStatus]);
 
   const mapCenter = useMemo(() => {
     if (selectedPlace) return selectedPlace.position;
-    if (hasCoords) return [latitude, longitude];
-    return verifiedAgriLocations[0].position;
-  }, [selectedPlace, hasCoords, latitude, longitude]);
+    if (hasCoords) return [activeLat, activeLng];
+    return [20.5937, 78.9629];
+  }, [selectedPlace, hasCoords, activeLat, activeLng]);
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 space-y-6">
       {/* Header */}
-      <div className="bg-white rounded-xl border border-slate-200 p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#15803D] bg-[#DCFCE7] px-2.5 py-1 rounded-md mb-2">
-            <MapPin className="w-3.5 h-3.5" />
-            <span>Geo-Spatial Agricultural Services Directory</span>
+      <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#15803D] bg-[#DCFCE7] px-2.5 py-1 rounded-md mb-2">
+              <MapPin className="w-3.5 h-3.5" />
+              <span>Geo-Spatial Agricultural Services Directory</span>
+            </div>
+            <h1 className="text-2xl font-bold text-[#14532D]">Maps & Nearby Services</h1>
+            <p className="text-sm text-[#64748B] mt-1">
+              {isGlobal && !hasCoords
+                ? 'Locate verified APMC markets, cold storage facilities, soil testing labs, and Krishi Vigyan Kendras.'
+                : `Locate verified agricultural services sorted by proximity to ${activeLocationLabel}.`}
+            </p>
           </div>
-          <h1 className="text-2xl font-bold text-[#14532D]">Maps & Nearby Services</h1>
-          <p className="text-sm text-[#64748B] mt-1">
-            {isGlobal
-              ? 'Locate verified APMC markets, cold storage facilities, soil testing labs, and Krishi Vigyan Kendras.'
-              : `Locate verified agricultural services sorted by proximity to ${formattedName}.`}
-          </p>
+
+          {/* Location Detection & Fallback Controls */}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleDetectMyLocation}
+              disabled={gpsStatus.loading}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer disabled:opacity-60 ${
+                locationMode === 'gps' && gpsLocation
+                  ? 'bg-[#14532D] text-white'
+                  : 'bg-[#15803D] hover:bg-[#14532D] text-white'
+              }`}
+            >
+              {gpsStatus.loading ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Detecting GPS...</span>
+                </>
+              ) : (
+                <>
+                  <Navigation className="w-3.5 h-3.5" />
+                  <span>Use Current Location</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAllowMapPick((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                allowMapPick
+                  ? 'bg-amber-50 border-amber-300 text-amber-900'
+                  : 'bg-[#F8FAF6] border-slate-200 text-[#14532D] hover:bg-[#DCFCE7]'
+              }`}
+            >
+              <Crosshair className="w-3.5 h-3.5" />
+              <span>{allowMapPick ? 'Click Map to Pin...' : 'Pick on Map'}</span>
+            </button>
+
+            {hasActiveField && locationMode !== 'field' && (
+              <button
+                type="button"
+                onClick={handleUseActiveField}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-200 bg-white hover:bg-[#F8FAF6] text-xs font-semibold text-[#15803D] cursor-pointer"
+              >
+                <MapPin className="w-3.5 h-3.5" />
+                <span>Use Active Field</span>
+              </button>
+            )}
+          </div>
         </div>
+
+        {/* Manual Location Search Fallback + Status Bar */}
+        <div className="pt-3 border-t border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <form onSubmit={handleLocationSearch} className="relative flex-1 max-w-md flex gap-2">
+            <div className="relative flex-1">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={locationSearchQuery}
+                onChange={(e) => setLocationSearchQuery(e.target.value)}
+                placeholder="Or enter city/town/village to search nearby..."
+                className="w-full bg-[#F8FAF6] border border-slate-200 focus:border-[#15803D] rounded-lg pl-8 pr-3 py-1.5 text-xs text-[#1F2937] outline-none"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={locationSearching}
+              className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer disabled:opacity-50"
+            >
+              {locationSearching ? 'Searching...' : 'Set Area'}
+            </button>
+
+            {locationSearchResults.length > 0 && (
+              <div className="absolute left-0 right-0 top-full mt-1 z-30 bg-white border border-slate-200 rounded-lg shadow-lg max-h-48 overflow-y-auto divide-y divide-slate-100">
+                {locationSearchResults.map((place) => (
+                  <button
+                    key={place.id}
+                    type="button"
+                    onClick={() => handleSelectManualPlace(place)}
+                    className="w-full text-left px-3 py-2 text-xs hover:bg-[#F8FAF6] flex items-center gap-2 cursor-pointer"
+                  >
+                    <MapPin className="w-3.5 h-3.5 text-[#15803D] shrink-0" />
+                    <span className="truncate text-slate-700">{place.displayName || place.formattedName}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </form>
+
+          <div className="text-xs text-[#64748B] flex items-center gap-2">
+            {nearbyLoading && <Loader2 className="w-3.5 h-3.5 animate-spin text-[#15803D]" />}
+            <span>{nearbyStatus}</span>
+          </div>
+        </div>
+
+        {(locationError || (locationMode === 'gps' && gpsStatus.error)) && (
+          <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start justify-between gap-2">
+            <div className="flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+              <span>{locationError || gpsStatus.error}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setLocationError('');
+                clearGpsLocation();
+              }}
+              className="text-amber-700 hover:text-amber-900 cursor-pointer"
+              aria-label="Dismiss location error"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Search & Category Filter */}
@@ -296,6 +606,10 @@ const MapsPage = () => {
             markers={mapMarkers}
             selectedId={selectedPlace?.id}
             onSelectMarker={(p) => setSelectedPlace(p)}
+            allowLocationPick={allowMapPick}
+            onLocationSelect={handleMapLocationPick}
+            pickedLocation={locationMode === 'manual' && manualCenter ? [manualCenter.latitude, manualCenter.longitude] : null}
+            showLayerToggle
             height="460px"
           />
 
@@ -364,7 +678,7 @@ const MapsPage = () => {
                   <div className="flex items-center justify-between text-[11px] pt-0.5">
                     <span className="flex items-center gap-1 text-[#15803D] font-semibold">
                       <Phone className="w-3 h-3" />
-                      <span>{item.contact}</span>
+                      <span>{item.contact || 'Contact not listed'}</span>
                     </span>
                     <span className="flex items-center gap-1 text-slate-400">
                       <Clock className="w-3 h-3" />

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
   ShoppingCart,
   Search,
@@ -117,7 +117,7 @@ const MarketplacePage = () => {
   const [sellingUnit, setSellingUnit] = useState('kg'); // 'kg' | 'quintal' | 'ton'
   const [sellingQualityGrade, setSellingQualityGrade] = useState('Grade A');
   const [sellingExpectedPrice, setSellingExpectedPrice] = useState('');
-  const [sellingRadiusFilter, setSellingRadiusFilter] = useState('all'); // '5', '10', '25', '50', 'all'
+  const [sellingRadiusFilter, setSellingRadiusFilter] = useState('30'); // '5', '10', '25', '30', '50', 'all'
   const [sellingSortBy, setSellingSortBy] = useState('net_profit'); // 'net_profit' | 'price' | 'distance' | 'gross_revenue'
   const [selectedBuyerId, setSelectedBuyerId] = useState(null);
 
@@ -153,7 +153,7 @@ const MarketplacePage = () => {
   // =========================================================================
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
-  const [radiusFilter, setRadiusFilter] = useState('all');
+  const [radiusFilter, setRadiusFilter] = useState('30');
   const [sortBy, setSortBy] = useState('distance');
   const [inStockOnly, setInStockOnly] = useState(false);
   const [viewMode, setViewMode] = useState('split'); // 'split' | 'products' | 'map'
@@ -176,10 +176,25 @@ const MarketplacePage = () => {
   const userLat = hasCoordinates ? Number(latitude) : null;
   const userLng = hasCoordinates ? Number(longitude) : null;
 
+  const buyerReqSeqRef = useRef(0);
+  const storeReqSeqRef = useRef(0);
+
+  // Immediately clear previous field's marketplace results when activeField changes
+  useEffect(() => {
+    buyerReqSeqRef.current += 1;
+    storeReqSeqRef.current += 1;
+    setDiscoveryData({ buyers: [], recommendation: null, totalMatches: 0 });
+    setProducts([]);
+    setShops([]);
+    setSelectedBuyerId(null);
+    setComparedBuyerIds(new Set());
+  }, [activeField?.id]);
+
   // =========================================================================
   // 1. FETCH BUYERS & PROFIT CALCULATIONS
   // =========================================================================
   const fetchNearbyBuyers = useCallback(async () => {
+    const seq = ++buyerReqSeqRef.current;
     if (!hasCoordinates || userLat == null || userLng == null) {
       setDiscoveryData({ buyers: [], recommendation: null, totalMatches: 0 });
       setLoadingBuyers(false);
@@ -188,6 +203,7 @@ const MarketplacePage = () => {
     setLoadingBuyers(true);
     try {
       const params = {
+        activeFieldId: activeField?.id,
         crop: sellingCrop,
         category: sellingCategory !== 'All' ? sellingCategory : undefined,
         quantity: sellingQuantity,
@@ -196,7 +212,8 @@ const MarketplacePage = () => {
         minExpectedPrice: sellingExpectedPrice || undefined,
         userLat,
         userLng,
-        maxDistanceKm: sellingRadiusFilter !== 'all' ? Number(sellingRadiusFilter) : undefined,
+        maxDistanceKm: sellingRadiusFilter !== 'all' ? Number(sellingRadiusFilter) : 'all',
+        nationwide: sellingRadiusFilter === 'all' ? 'true' : undefined,
         baseFare: transportSettings.baseFare,
         ratePerKm: transportSettings.ratePerKm,
         loadingPerQuintal: transportSettings.loadingPerQuintal,
@@ -206,6 +223,7 @@ const MarketplacePage = () => {
       };
 
       const res = await buyerApi.discoverBuyers(params);
+      if (seq !== buyerReqSeqRef.current) return;
       if (res.data?.status === 'success') {
         const payload = res.data.data;
         setDiscoveryData({
@@ -215,11 +233,15 @@ const MarketplacePage = () => {
         });
       }
     } catch (err) {
+      if (seq !== buyerReqSeqRef.current) return;
       console.warn('Failed to discover buyers:', err);
     } finally {
-      setLoadingBuyers(false);
+      if (seq === buyerReqSeqRef.current) {
+        setLoadingBuyers(false);
+      }
     }
   }, [
+    activeField?.id,
     sellingCrop,
     sellingCategory,
     sellingQuantity,
@@ -243,6 +265,7 @@ const MarketplacePage = () => {
   // 2. FETCH STORE PRODUCTS & SHOPS (BUY INPUTS MODE)
   // =========================================================================
   const loadMarketplaceData = useCallback(async () => {
+    const seq = ++storeReqSeqRef.current;
     if (!hasCoordinates || userLat == null || userLng == null) {
       setProducts([]);
       setShops([]);
@@ -252,26 +275,31 @@ const MarketplacePage = () => {
     setLoadingStore(true);
     try {
       const productParams = {
+        activeFieldId: activeField?.id,
         category: selectedCategory !== 'All' ? selectedCategory : undefined,
         search: searchQuery.trim() || undefined,
         userLat,
         userLng,
-        maxDistanceKm: radiusFilter !== 'all' ? Number(radiusFilter) : undefined,
+        maxDistanceKm: radiusFilter !== 'all' ? Number(radiusFilter) : 'all',
+        nationwide: radiusFilter === 'all' ? 'true' : undefined,
         sort: sortBy,
         inStockOnly: inStockOnly ? 'true' : undefined,
       };
 
       const shopParams = {
+        activeFieldId: activeField?.id,
         category: selectedCategory !== 'All' ? selectedCategory : undefined,
         userLat,
         userLng,
-        maxDistanceKm: radiusFilter !== 'all' ? Number(radiusFilter) : undefined,
+        maxDistanceKm: radiusFilter !== 'all' ? Number(radiusFilter) : 'all',
+        nationwide: radiusFilter === 'all' ? 'true' : undefined,
       };
 
       const [prodRes, shopRes] = await Promise.all([
         productApi.listProducts(productParams),
         shopApi.listShops(shopParams),
       ]);
+      if (seq !== storeReqSeqRef.current) return;
 
       if (prodRes.data?.status === 'success') {
         const rawProducts = prodRes.data.data || [];
@@ -292,11 +320,14 @@ const MarketplacePage = () => {
         setShops(shopRes.data.data || []);
       }
     } catch (err) {
+      if (seq !== storeReqSeqRef.current) return;
       console.warn('Backend store fetch error:', err);
     } finally {
-      setLoadingStore(false);
+      if (seq === storeReqSeqRef.current) {
+        setLoadingStore(false);
+      }
     }
-  }, [selectedCategory, searchQuery, radiusFilter, sortBy, inStockOnly, userLat, userLng]);
+  }, [activeField?.id, selectedCategory, searchQuery, radiusFilter, sortBy, inStockOnly, userLat, userLng, hasCoordinates]);
 
   useEffect(() => {
     if (activeTab === 'buy') {
@@ -689,11 +720,12 @@ const MarketplacePage = () => {
                     onChange={(e) => setSellingRadiusFilter(e.target.value)}
                     className="px-2.5 py-1.5 bg-gray-50 border border-gray-200 rounded-xl font-bold text-gray-800 outline-none focus:border-emerald-600"
                   >
-                    <option value="all">Any Distance</option>
                     <option value="5">Within 5 km</option>
                     <option value="10">Within 10 km</option>
                     <option value="25">Within 25 km</option>
+                    <option value="30">Within 30 km (Nearby)</option>
                     <option value="50">Within 50 km</option>
+                    <option value="all">Nationwide (All Regions)</option>
                   </select>
                 </div>
 
@@ -901,11 +933,11 @@ const MarketplacePage = () => {
                   <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center text-gray-500 space-y-3">
                     <AlertCircle className="w-12 h-12 text-gray-300 mx-auto" />
                     <h3 className="text-base font-bold text-gray-800">
-                      No verified buyers found in this radius for "{sellingCrop}"
+                      No verified nearby listings found for your selected field.
                     </h3>
                     <p className="text-xs text-gray-500 max-w-md mx-auto leading-relaxed">
-                      No verified buyers or collection centres matched within this distance from {activeField?.field_name || formattedName}. Try expanding the search radius to{' '}
-                      <strong>25 km</strong>, <strong>50 km</strong>, or <strong>All Regions</strong>.
+                      No verified buyers for &ldquo;{sellingCrop}&rdquo; were found within{' '}
+                      {sellingRadiusFilter === 'all' ? 'this region' : `${sellingRadiusFilter} km`} of {activeField?.field_name || formattedName}. You can expand the radius or browse nationwide listings.
                     </p>
                     <div className="flex justify-center gap-2 pt-2">
                       <button
@@ -1191,11 +1223,12 @@ const MarketplacePage = () => {
                   onChange={(e) => setRadiusFilter(e.target.value)}
                   className="px-2.5 py-2 bg-[#F8FAF6] border border-slate-200 rounded-xl font-bold text-gray-800 outline-none focus:border-emerald-600"
                 >
-                  <option value="all">Any Distance</option>
                   <option value="5">Within 5 km</option>
                   <option value="10">Within 10 km</option>
                   <option value="25">Within 25 km</option>
+                  <option value="30">Within 30 km (Nearby)</option>
                   <option value="50">Within 50 km</option>
+                  <option value="all">Nationwide (All Regions)</option>
                 </select>
               </div>
 
@@ -1276,9 +1309,9 @@ const MarketplacePage = () => {
             ) : products.length === 0 ? (
               <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center text-gray-500 space-y-3">
                 <Package className="w-12 h-12 text-slate-300 mx-auto" />
-                <h3 className="text-base font-bold text-gray-800">No agricultural input products found</h3>
+                <h3 className="text-base font-bold text-gray-800">No verified nearby listings found for your selected field.</h3>
                 <p className="text-xs text-gray-500 max-w-sm mx-auto">
-                  Try clearing the search query or adjusting category filters.
+                  No verified sellers or products matched within {radiusFilter === 'all' ? 'this region' : `${radiusFilter} km`} of {activeField?.field_name || formattedName}. You can expand the radius or browse nationwide listings.
                 </p>
                 <button
                   onClick={() => {

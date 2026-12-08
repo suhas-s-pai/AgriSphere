@@ -181,7 +181,7 @@ function App() {
                     path="my-farm"
                     element={
                       <ErrorBoundary title="Farm Records Error">
-                        <ProtectedRoute>
+                        <ProtectedRoute allowWithoutFields allowWithoutSelectedField>
                           <FarmPage />
                         </ProtectedRoute>
                       </ErrorBoundary>
@@ -191,7 +191,7 @@ function App() {
                     path="farm"
                     element={
                       <ErrorBoundary title="Farm Records Error">
-                        <ProtectedRoute>
+                        <ProtectedRoute allowWithoutFields allowWithoutSelectedField>
                           <FarmPage />
                         </ProtectedRoute>
                       </ErrorBoundary>

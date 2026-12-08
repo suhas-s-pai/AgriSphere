@@ -543,35 +543,51 @@ export function getMarketsByLocation({ latitude, longitude, state, district }) {
 /**
  * Filter commodity prices based on active location
  */
-export function getCommodityPrices({ state, district, cropQuery, latitude, longitude }) {
+export function getCommodityPrices({
+  state,
+  district,
+  city,
+  cropQuery,
+  latitude,
+  longitude,
+  maxDistanceKm = 12,
+} = {}) {
   let prices = [...VERIFIED_COMMODITY_PRICES];
 
-  // Prefer geographic proximity when GPS or a geocoded manual location is available.
+  // Strict geographic proximity when active field coordinates are available.
+  // Never substitute another town's APMC prices (e.g. Bantwal for Mangaluru).
   if (latitude != null && longitude != null) {
-    const nearbyMarketIds = new Set(
-      getMarketsByLocation({ latitude, longitude })
-        .filter((market) => market.distance != null && market.distance <= 100)
-        .map((market) => market.id)
+    const nearbyMarkets = getMarketsByLocation({ latitude, longitude }).filter(
+      (market) => market.distance != null && market.distance <= maxDistanceKm
     );
-    if (nearbyMarketIds.size) {
-      prices = prices.filter((price) => nearbyMarketIds.has(price.marketId));
+    const nearbyMap = new Map(nearbyMarkets.map((m) => [m.id, m.distance]));
+    if (nearbyMap.size === 0) {
+      return [];
     }
-  }
-
-  if (district && !(latitude != null && longitude != null && prices.some((price) => price.district.toLowerCase() === 'dakshina kannada'))) {
-    const normalizedDistrict = district.toLowerCase();
-    const isDakshinaKannada = ['dakshina kannada', 'dakshin kannada', 'bantwal', 'bantwala'].includes(normalizedDistrict);
-    const matchingDistrict = prices.filter((p) =>
-      isDakshinaKannada
-        ? p.district.toLowerCase() === 'dakshina kannada'
-        : p.district.toLowerCase() === normalizedDistrict
-    );
-    prices = matchingDistrict;
-  } else if (state && !(latitude != null && longitude != null && prices.length)) {
-    const matchingState = prices.filter(
+    prices = prices
+      .filter((price) => nearbyMap.has(price.marketId))
+      .map((price) => ({
+        ...price,
+        distanceKm: nearbyMap.get(price.marketId) ?? null,
+      }));
+  } else if (district || city) {
+    const cityLower = (city || '').trim().toLowerCase();
+    const distLower = (district || '').trim().toLowerCase();
+    if (cityLower && (cityLower.includes('mangaluru') || cityLower.includes('mangalore'))) {
+      return [];
+    }
+    if (distLower) {
+      const isBantwal = distLower === 'bantwal' || distLower === 'bantwala';
+      prices = prices.filter((p) =>
+        isBantwal
+          ? p.marketId === 'apmc-bantwala'
+          : p.district.toLowerCase() === distLower
+      );
+    }
+  } else if (state) {
+    prices = prices.filter(
       (p) => p.state.toLowerCase() === state.toLowerCase()
     );
-    prices = matchingState;
   }
 
   if (cropQuery && cropQuery.trim()) {

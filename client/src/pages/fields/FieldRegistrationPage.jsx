@@ -213,19 +213,20 @@ const FieldRegistrationPage = () => {
       return;
     }
     if (!pickedCoords) {
-      setError('Please search for a location or click on the interactive map to confirm your field coordinates.');
+      setError('Please use "Use Current Location" or "Choose Manually on Map" to confirm your field location.');
       return;
     }
-    if (address.trim().length < 3) {
-      setError('Please provide the field address or locality.');
-      return;
-    }
+
+    const resolvedAddress =
+      address.trim() ||
+      [city, district, stateName].filter(Boolean).join(', ') ||
+      'Selected Farm Location';
 
     setSaving(true);
     try {
       const payload = {
         fieldName: fieldName.trim(),
-        address: address.trim(),
+        address: resolvedAddress,
         latitude: Number(pickedCoords[0]),
         longitude: Number(pickedCoords[1]),
         city: city.trim() || null,
@@ -234,7 +235,7 @@ const FieldRegistrationPage = () => {
         pincode: pincode.trim() || null,
         cropName: cropName.trim() || null,
         areaAcres: areaAcres ? Number(areaAcres) : null,
-        isActive: false,
+        isActive: fields.length === 0,
       };
 
       if (editingFieldId) {
@@ -362,80 +363,42 @@ const FieldRegistrationPage = () => {
               )}
             </div>
 
-            {/* Location Search */}
-            <form onSubmit={handleSearch} className="space-y-2">
+            {/* Two Clear Location Selection Methods */}
+            <div className="space-y-3">
               <label className="block text-xs font-bold text-[#1F2937]">
-                Search Field Village / Town / Locality
+                Location Selection <span className="text-rose-500">*</span>
               </label>
-              <div className="flex gap-2">
-                <div className="relative flex-1">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="e.g. Bantwal, Mangaluru, Belagavi..."
-                    className="w-full rounded-lg border border-slate-200 bg-[#F8FAF6] pl-9 pr-3 py-2 text-xs text-[#1F2937] focus:bg-white focus:border-[#15803D] outline-none"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={searching}
-                  className="px-3.5 py-2 rounded-lg bg-[#15803D] text-white text-xs font-semibold hover:bg-[#14532D] disabled:opacity-60 cursor-pointer"
-                >
-                  {searching ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Search'}
-                </button>
-              </div>
-
-              {searchResults.length > 0 && (
-                <div className="max-h-40 overflow-y-auto rounded-lg border border-slate-200 bg-white divide-y divide-slate-100 shadow-sm">
-                  {searchResults.map((item, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => handleSelectSearchResult(item)}
-                      className="w-full text-left px-3 py-2 text-xs hover:bg-[#F8FAF6] flex items-start gap-2 cursor-pointer"
-                    >
-                      <MapPin className="w-3.5 h-3.5 text-[#15803D] shrink-0 mt-0.5" />
-                      <span className="text-slate-700 line-clamp-2">{item.displayName || item.formattedName}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </form>
-
-            {/* Mandatory Current Location Status & Retry Control */}
-            <div className="p-3.5 rounded-xl border border-emerald-200 bg-[#DCFCE7]/50 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-[#14532D] flex items-center gap-1.5">
-                  <Navigation className="w-3.5 h-3.5 text-[#15803D]" />
-                  <span>Current Device Location (Required)</span>
-                </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   onClick={handleUseGpsHint}
                   disabled={gpsLoading}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#15803D] hover:bg-[#14532D] text-white text-[11px] font-bold transition-colors disabled:opacity-60 cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg bg-[#15803D] hover:bg-[#14532D] text-white text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer"
                 >
                   {gpsLoading ? (
                     <>
-                      <Loader2 className="w-3 h-3 animate-spin" />
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
                       <span>Detecting...</span>
                     </>
                   ) : (
                     <>
-                      <Navigation className="w-3 h-3" />
-                      <span>{gpsError ? 'Retry Location' : 'Detect Current Location'}</span>
+                      <Navigation className="w-3.5 h-3.5" />
+                      <span>Use Current Location</span>
                     </>
                   )}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const input = document.getElementById('field-reg-map-search');
+                    if (input) input.focus();
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg border border-emerald-200 bg-[#F8FAF6] hover:bg-[#DCFCE7] text-[#14532D] text-xs font-bold transition-colors cursor-pointer"
+                >
+                  <MapPin className="w-3.5 h-3.5 text-[#15803D]" />
+                  <span>Choose Manually on Map</span>
+                </button>
               </div>
-
-              {gpsLoading && (
-                <p className="text-[11px] text-[#15803D] font-medium">
-                  Fetching your device coordinates and address...
-                </p>
-              )}
 
               {gpsError && (
                 <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900 leading-relaxed">
@@ -443,14 +406,45 @@ const FieldRegistrationPage = () => {
                 </div>
               )}
 
-              {!gpsLoading && pickedCoords && (
-                <p className="text-[11px] text-[#15803D] font-semibold flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                  <span>
-                    Location captured ({pickedCoords[0].toFixed(4)}°N, {pickedCoords[1].toFixed(4)}°E). Drag the map pin or click to adjust.
-                  </span>
-                </p>
-              )}
+              {/* Location Search for Manual Map Selection */}
+              <form onSubmit={handleSearch} className="space-y-2">
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      id="field-reg-map-search"
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Search village, town, or locality on map..."
+                      className="w-full rounded-lg border border-slate-200 bg-[#F8FAF6] pl-9 pr-3 py-2 text-xs text-[#1F2937] focus:bg-white focus:border-[#15803D] outline-none"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={searching}
+                    className="px-3.5 py-2 rounded-lg bg-[#15803D] text-white text-xs font-semibold hover:bg-[#14532D] disabled:opacity-60 cursor-pointer"
+                  >
+                    {searching ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Search'}
+                  </button>
+                </div>
+
+                {searchResults.length > 0 && (
+                  <div className="max-h-40 overflow-y-auto rounded-lg border border-slate-200 bg-white divide-y divide-slate-100 shadow-sm">
+                    {searchResults.map((item, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => handleSelectSearchResult(item)}
+                        className="w-full text-left px-3 py-2 text-xs hover:bg-[#F8FAF6] flex items-start gap-2 cursor-pointer"
+                      >
+                        <MapPin className="w-3.5 h-3.5 text-[#15803D] shrink-0 mt-0.5" />
+                        <span className="text-slate-700 line-clamp-2">{item.displayName || item.formattedName}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </form>
             </div>
 
             <form onSubmit={handleSaveField} className="space-y-3.5">
@@ -497,52 +491,42 @@ const FieldRegistrationPage = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-[#1F2937] mb-1">Latitude</label>
-                  <input
-                    type="text"
-                    readOnly
-                    value={pickedCoords ? pickedCoords[0].toFixed(6) : 'Click map to select'}
-                    className="w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-xs text-slate-600"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-[#1F2937] mb-1">Longitude</label>
-                  <input
-                    type="text"
-                    readOnly
-                    value={pickedCoords ? pickedCoords[1].toFixed(6) : 'Click map to select'}
-                    className="w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-xs text-slate-600"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-bold text-[#1F2937]">
-                    Address / Locality <span className="text-rose-500">*</span>
-                  </label>
+              {/* Automatic Location Summary (No visible Lat/Lng or manual Address inputs) */}
+              <div className="p-3.5 rounded-xl bg-[#F8FAF6] border border-slate-200 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-[#14532D]">Selected Location Summary</span>
                   {addressLoading && (
                     <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#15803D]">
                       <Loader2 className="w-3 h-3 animate-spin" />
-                      Fetching address...
+                      Resolving locality...
                     </span>
                   )}
                 </div>
-                <textarea
-                  rows="2"
-                  required
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  placeholder="Automatically filled from your current location or map pin (editable)"
-                  className="w-full rounded-lg border border-slate-200 bg-[#F8FAF6] px-3 py-2 text-xs text-[#1F2937] focus:bg-white focus:border-[#15803D] outline-none"
-                />
+                {pickedCoords ? (
+                  <div className="space-y-1">
+                    <p className="text-xs font-semibold text-[#15803D] flex items-center gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        {[city, district, stateName].filter(Boolean).join(', ') || 'Field location confirmed'}
+                      </span>
+                    </p>
+                    {address && (
+                      <p className="text-[11px] text-[#64748B] leading-relaxed">{address}</p>
+                    )}
+                    <p className="text-[10px] text-[#64748B]">
+                      You can click on the map or drag the marker to refine your exact field pin.
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-[#64748B]">
+                    Click &ldquo;Use Current Location&rdquo; or &ldquo;Choose Manually on Map&rdquo; to select your field location.
+                  </p>
+                )}
               </div>
 
               <button
                 type="submit"
-                disabled={saving || !pickedCoords || address.trim().length < 3}
+                disabled={saving || !pickedCoords || fieldName.trim().length < 2}
                 className="w-full py-2.5 px-4 rounded-xl bg-[#15803D] hover:bg-[#14532D] text-white text-xs sm:text-sm font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
               >
                 {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
@@ -556,11 +540,11 @@ const FieldRegistrationPage = () => {
             <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-bold text-[#14532D]">
-                  Click Anywhere on the Map to Pin Your Agricultural Field
+                  Click Anywhere on the Map or Drag Pin to Set Field Location
                 </span>
                 {pickedCoords && (
                   <span className="text-[#15803D] font-semibold">
-                    Selected: {pickedCoords[0].toFixed(4)}°, {pickedCoords[1].toFixed(4)}°
+                    {[city, district, stateName].filter(Boolean).join(', ') || 'Location pinned'}
                   </span>
                 )}
               </div>

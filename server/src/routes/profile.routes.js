@@ -99,14 +99,17 @@ async function handleProfileUpsert(req, res) {
     marketplaceStore.persist();
 
     if (isConfigured && hasServiceRoleKey && supabase && UUID_REGEX.test(String(req.user.id))) {
-      await supabase
-        .from('profiles')
-        .update({
-          full_name: fullName,
-          updated_at: now,
-        })
-        .eq('id', req.user.id)
-        .catch(() => {});
+      try {
+        await supabase
+          .from('profiles')
+          .update({
+            full_name: fullName,
+            updated_at: now,
+          })
+          .eq('id', req.user.id);
+      } catch {
+        // non-critical profile update fallback
+      }
     }
 
     const summary = await buildProfileSummary(req);
