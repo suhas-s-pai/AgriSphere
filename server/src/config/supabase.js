@@ -18,7 +18,7 @@ const supabaseKey = hasServiceRoleKey ? serviceRoleKey : (!isPlaceholder(anonKey
 let supabase = null;
 let isConfigured = false;
 
-if (!isPlaceholder(supabaseUrl) && supabaseKey) {
+if (process.env.NODE_ENV !== 'test' && !isPlaceholder(supabaseUrl) && supabaseKey) {
   try {
     supabase = createClient(supabaseUrl, supabaseKey, {
       auth: {

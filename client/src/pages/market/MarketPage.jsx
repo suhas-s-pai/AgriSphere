@@ -125,7 +125,7 @@ const MarketPage = () => {
       if (match) return match.position;
     }
     if (hasCoords) return [latitude, longitude];
-    return apmcMarkets[0]?.position || [20.5937, 78.9629];
+    return null;
   }, [selectedMarketId, apmcMarkets, hasCoords, latitude, longitude]);
 
   return (
@@ -331,14 +331,14 @@ const MarketPage = () => {
               <span className="text-xs text-[#64748B] font-semibold">{apmcMarkets.length} Yards</span>
             </div>
 
-            <LeafletMap
+            {hasCoords ? <LeafletMap
               center={mapCenter}
               zoom={selectedMarketId ? 13 : 9}
               markers={mapMarkers}
               selectedId={selectedMarketId}
               onSelectMarker={(m) => setSelectedMarketId(m.id)}
               height="380px"
-            />
+            /> : <div className="h-[380px] flex items-center justify-center rounded-lg bg-slate-50 text-sm text-slate-500">Select a registered field to center APMC markets by distance.</div>}
 
             {/* List of APMC Yards with Proximity & Road Directions */}
             <div className="space-y-2.5 pt-2 max-h-[420px] overflow-y-auto">

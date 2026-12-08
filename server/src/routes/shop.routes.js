@@ -15,6 +15,9 @@ router.get('/', optionalAuth, (req, res) => {
     const lat = userLat != null && userLat !== '' && !Number.isNaN(Number(userLat)) ? Number(userLat) : null;
     const lng = userLng != null && userLng !== '' && !Number.isNaN(Number(userLng)) ? Number(userLng) : null;
     const isNationwide = nationwide === 'true' || maxDistanceKm === 'all';
+    if (!isNationwide && (lat == null || lng == null)) {
+      return res.status(200).json({ status: 'success', count: 0, data: [] });
+    }
     const effectiveMaxDistanceKm = isNationwide
       ? null
       : maxDistanceKm != null && maxDistanceKm !== '' && !Number.isNaN(Number(maxDistanceKm))

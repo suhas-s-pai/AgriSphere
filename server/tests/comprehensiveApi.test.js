@@ -184,7 +184,7 @@ describe('AgriSphere Comprehensive Google Auth, Marketplace & Endpoint Tests', (
     assert.equal(createProdRes.status, 201);
     const createdProduct = (await createProdRes.json()).data;
 
-    const listRes = await fetch(`${baseUrl}/marketplace/products?search=${encodeURIComponent(String(suffix))}`);
+    const listRes = await fetch(`${baseUrl}/marketplace/products?search=${encodeURIComponent(String(suffix))}&nationwide=true`);
     assert.equal(listRes.status, 200);
     assert.equal((await listRes.json()).count, 1);
 
@@ -264,7 +264,7 @@ describe('AgriSphere Comprehensive Google Auth, Marketplace & Endpoint Tests', (
     assert.equal(diseaseRes.status, 200);
     assert.equal((await diseaseRes.json()).status, 'api_key_required');
 
-    const shopsRes = await fetch(`${baseUrl}/marketplace/shops`);
+    const shopsRes = await fetch(`${baseUrl}/marketplace/shops?nationwide=true`);
     assert.equal(shopsRes.status, 200);
     assert.ok((await shopsRes.json()).count > 0);
 

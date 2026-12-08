@@ -101,7 +101,7 @@ const PRODUCT_CATEGORIES = [
 ];
 
 const MarketplacePage = () => {
-  const { activeField, hasActiveField, latitude, longitude, formattedName } = useLocationContext();
+  const { activeField, hasActiveField, latitude, longitude, formattedName, fieldsLoading, fieldsInitialized, fieldsError } = useLocationContext();
   const { user, sellerProfile, isAuthenticated, isSeller, isVerifiedSeller, openAuthModal, logout } = useAuth();
   const { openCart, totalItemCount } = useCart();
 
@@ -417,7 +417,7 @@ const MarketplacePage = () => {
   }, [hasCoordinates, activeField?.field_name, userLat, userLng, formattedName, activeTab, discoveryData.buyers, shops]);
 
   const activeBuyer = discoveryData.buyers.find((b) => b.id === selectedBuyerId);
-  const mapCenter = activeBuyer ? activeBuyer.position : hasCoordinates ? [userLat, userLng] : [20.5937, 78.9629];
+  const mapCenter = activeBuyer ? activeBuyer.position : (hasCoordinates ? [userLat, userLng] : null);
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 space-y-6">
@@ -870,7 +870,7 @@ const MarketplacePage = () => {
                     </span>
                   </div>
 
-                  <LeafletMap
+                  {hasCoordinates ? <LeafletMap
                     center={mapCenter}
                     zoom={activeBuyer ? 13 : 10}
                     markers={mapMarkers}
@@ -881,7 +881,7 @@ const MarketplacePage = () => {
                       }
                     }}
                     height={viewMode === 'map' ? '560px' : '480px'}
-                  />
+                  /> : <div className="h-[480px] flex items-center justify-center rounded-2xl bg-slate-50 text-sm text-slate-500">{fieldsLoading || !fieldsInitialized ? 'Loading your registered field...' : 'Select a registered field to center the buyer map.'}</div>}
 
                   {/* Legend */}
                   <div className="flex flex-wrap items-center justify-between text-[11px] text-gray-500 pt-2 border-t border-slate-100 gap-2">
@@ -914,19 +914,24 @@ const MarketplacePage = () => {
                   </span>
                 </div>
 
-                {loadingBuyers ? (
+                {loadingBuyers || (!fieldsInitialized && isAuthenticated) ? (
                   <div className="py-20 flex flex-col items-center justify-center text-emerald-800 space-y-2 bg-white rounded-3xl border border-slate-200">
                     <Loader2 className="w-8 h-8 animate-spin" />
                     <span className="text-xs font-semibold text-gray-500">
                       Evaluating nearby buying rates and calculating net profits...
                     </span>
                   </div>
+                ) : !hasCoordinates && !fieldsInitialized && isAuthenticated ? (
+                  <div className="py-20 flex flex-col items-center justify-center text-emerald-800 space-y-2 bg-white rounded-3xl border border-slate-200">
+                    <Loader2 className="w-8 h-8 animate-spin" />
+                    <span className="text-xs font-semibold text-gray-500">Loading your registered fields...</span>
+                  </div>
                 ) : !hasCoordinates ? (
                   <div className="bg-white rounded-3xl border border-amber-200 bg-amber-50/50 p-10 text-center text-amber-900 space-y-2">
                     <AlertCircle className="w-10 h-10 text-amber-600 mx-auto" />
-                    <h3 className="text-base font-bold">No registered field selected</h3>
+                    <h3 className="text-base font-bold">{fieldsError ? 'Unable to load registered fields' : 'No registered field selected'}</h3>
                     <p className="text-xs text-amber-800 max-w-md mx-auto leading-relaxed">
-                      Please select a registered agricultural field to discover verified nearby buyers, markets, and transport-adjusted profit estimates for your field&apos;s exact coordinates.
+                      {fieldsError || (activeField?.id ? 'Your selected field has no valid coordinates. Update its location to continue.' : 'Register or select an agricultural field to discover verified nearby buyers and markets using its exact coordinates.')}
                     </p>
                   </div>
                 ) : discoveryData.buyers.length === 0 ? (
@@ -1298,20 +1303,24 @@ const MarketplacePage = () => {
               <span className="font-bold text-gray-900 text-sm">
                 Agricultural Input Products ({products.length})
               </span>
-              <span>{radiusFilter === 'all' ? 'All Karnataka' : `Within ${radiusFilter} km radius`}</span>
+              <span>{radiusFilter === 'all' ? 'Nationwide' : `Within ${radiusFilter} km radius`}</span>
             </div>
 
-            {loadingStore ? (
+            {loadingStore || (!fieldsInitialized && isAuthenticated) ? (
               <div className="py-20 flex flex-col items-center justify-center text-emerald-800 space-y-2 bg-white rounded-3xl border border-slate-200">
                 <Loader2 className="w-8 h-8 animate-spin" />
                 <span className="text-xs font-semibold text-gray-500">Loading inputs store...</span>
+              </div>
+            ) : !hasCoordinates ? (
+              <div className="bg-white rounded-3xl border border-amber-200 bg-amber-50/50 p-10 text-center text-amber-900">
+                <h3 className="text-base font-bold">{fieldsError || 'Select a registered field to browse nearby products and shops.'}</h3>
               </div>
             ) : products.length === 0 ? (
               <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center text-gray-500 space-y-3">
                 <Package className="w-12 h-12 text-slate-300 mx-auto" />
                 <h3 className="text-base font-bold text-gray-800">No verified nearby listings found for your selected field.</h3>
                 <p className="text-xs text-gray-500 max-w-sm mx-auto">
-                  No verified sellers or products matched within {radiusFilter === 'all' ? 'this region' : `${radiusFilter} km`} of {activeField?.field_name || formattedName}. You can expand the radius or browse nationwide listings.
+                  No verified sellers or products matched {radiusFilter === 'all' ? 'nationwide' : `within ${radiusFilter} km of ${activeField?.field_name || formattedName}`}. {radiusFilter !== 'all' && 'You can expand the radius or browse nationwide listings.'}
                 </p>
                 <button
                   onClick={() => {
