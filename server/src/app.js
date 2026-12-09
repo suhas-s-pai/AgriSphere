@@ -40,11 +40,14 @@ const __dirname = path.dirname(__filename);
 // Middleware
 const allowedOrigin =
   process.env.CLIENT_URL || 'http://localhost:5173';
+const productionOrigin = 'https://agrisphere-acri.onrender.com';
 
 app.use(cors({
   origin(origin, callback) {
     if (!origin) return callback(null, true);
-    if (origin === allowedOrigin) return callback(null, true);
+    if (origin === allowedOrigin || origin === productionOrigin) {
+      return callback(null, true);
+    }
     if (
       process.env.NODE_ENV !== 'production' &&
       /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)
